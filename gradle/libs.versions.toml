@@ -1,8 +1,8 @@
 [versions]
-kotlin = "2.3.21"
+kotlin = "2.4.21"
 java = "25"
 java-compile = "25"
-spring-boot = "4.1.2"
+spring-boot = "4.2.0"
 spring-dependency-management = "1.1.7"
 # CVE fixes over the Spring Boot BOM (BOM properties set in io.uliss.kotlin-conventions); drop when Boot manages these or newer
 jackson = "3.1.8"
@@ -15,10 +15,10 @@ jqwik = "1.10.2"
 # protoc and the gRPC codegen plugin: keep equal to protobuf-java and grpc-* in the Spring Boot BOM (runtime)
 protobuf = "4.35.1"
 grpc = "1.83.1"
-protobufPlugin = "0.10.0"
+protobufPlugin = "0.10.1"
 tomcat-annotations = "6.0.53"
 jib = "3.5.4"
-spring-ai = "2.0.2"
+spring-ai = "2.1.0"
 pgvector = "0.1.6"
 jacoco = "0.8.15"
 openfeature-sdk = "1.23.0"
