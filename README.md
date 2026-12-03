@@ -35,7 +35,7 @@ Important established decisions:
 - OAuth authorization is mediated by the shared `:security` library; the SPA does not know the authorization-server
   address.
 - The confidential `uliss-web` client uses Authorization Code, PKCE, refresh-token rotation, and browser
-  `sessionStorage`. A stateful BFF is deferred.
+  `localStorage` shared across tabs. A stateful BFF is deferred.
 - The OIDC subject is the stable auth-user UUID rather than email.
 - Registration is an authorization-server form; profile data belongs to user-service.
 - Authentication intentionally depends on user-service enrichment for user tokens.
@@ -74,5 +74,5 @@ PostgreSQL and the optional full-stack Docker Compose profile are defined in `in
 Kubernetes/minikube manifests live under `infra/k8s` and are orchestrated by `skaffold.yaml`. See `docs/DEPLOYMENT.md`
 for the supported commands, routing, image build, and GHCR publishing flow.
 
-Repository automation rules for Claude Code are in `CLAUDE.md`. Deferred engineering work is tracked in
-`docs/TECH_DEBT.md`.
+Start with [repository instructions](AGENTS.md). [Claude Code compatibility](CLAUDE.md) describes the
+legacy client setup. Deferred engineering work is tracked in [TECH_DEBT.md](docs/TECH_DEBT.md).

@@ -1,7 +1,7 @@
 # Troubleshooting
 
-Known problems and their fixes/workarounds, factored out of `CLAUDE.md` to keep it a policy
-document rather than a debugging log. `CLAUDE.md` links here; add new entries here, not there.
+Known problems and their fixes/workarounds, factored out of `AGENTS.md` to keep it a policy
+document rather than a debugging log. `AGENTS.md` links here; add new entries here, not there.
 
 ## Gradle under sandboxed agent environments (e.g. Claude Code's Bash sandbox)
 
@@ -15,7 +15,7 @@ Two gotchas specific to running Gradle under a restrictive sandbox, not seen in 
   compile daemon is a separate JVM from the Gradle daemon, so it needs its own jvmargs property,
   `org.gradle.jvmargs` alone isn't enough. This helps the per-module `compileKotlin`/
   `compileTestKotlin` daemon. It does **not** help `:gradle-plugins:compilePluginsBlocks` (the
-  included build that hosts the convention plugins, see "Convention plugins" in `CLAUDE.md`) —
+  included build that hosts the convention plugins, see [Convention plugins](ARCHITECTURE.md#convention-plugins)) —
   that task's own Kotlin-compiler invocation hit the identical `.alive` failure even pointed
   straight at `/tmp` itself, meaning the sandbox denies whatever specific syscall creates that
   file (likely an exclusive-create/lock primitive) regardless of path, not the path itself.
