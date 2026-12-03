@@ -643,6 +643,14 @@ saved and returns to it after login, which answers 404 problem+json. A `/` handl
 `app.frontend-url` (and a friendly 404 page for HTML requests) would close it. Recorded from
 `docs/tasks/2026-10-17-auth-login-glitches.md`.
 
+## Intermittent sign-in failures show the default Tomcat error page (`auth`)
+
+**Status:** reported 2026-12-03. During sign-in, an intermittent failure sometimes leaves the user on a plain white
+Tomcat error page. The failing URL, HTTP status, and cause still need to be identified from a matching request.
+Reproduce the failure, then render the standard Uliss error page for browser requests in the sign-in flow, with a
+clear message and a way back to sign-in. Preserve the HTTP status and log enough context to diagnose the failure
+without recording credentials or OAuth secrets.
+
 ## Edit a selected fragment of a note with the model (`note-service`, `web`)
 
 **Status:** not implemented. The note edit command always sends and rewrites the whole text (up to 30,000
