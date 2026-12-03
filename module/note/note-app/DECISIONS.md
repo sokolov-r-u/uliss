@@ -1047,3 +1047,14 @@ one it replaces. Format: see the repository `AGENTS.md` ("Architecture decisions
 - **Consequences:** Spring AI replays the prompt and tool results within the request loop; native summary schemas
   travel in `text.format`. The subsequent eval can compare the baseline and Responses with the same model inputs.
 - **Source:** `docs/tasks/2026-12-03-spring-ai-responses.md`.
+
+## 2026-12-03 — Responses and embedding budgets for leases
+
+- **Context:** The chat-turn policy used generic Spring HTTP client settings. Spring AI builds its OpenAI clients
+  with SDK settings resolved from the model and common properties.
+- **Decision:** Chat-turn and outbox leases share the SDK call budgets. Include all attempts and the SDK's
+  eight-second cap on each retry delay, including `Retry-After`. A turn lease covers one Responses round and
+  one embedding call; each search tool result that can trigger another round refreshes it under the same fence.
+- **Consequences:** With the shipped configuration the summary and chat leases are 343.2 seconds. Application-level
+  turn and outbox attempt limits still apply independently.
+- **Source:** `docs/tasks/2026-12-03-spring-ai-responses.md`.

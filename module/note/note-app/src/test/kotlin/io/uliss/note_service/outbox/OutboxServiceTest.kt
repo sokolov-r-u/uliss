@@ -7,6 +7,7 @@ import io.uliss.note_service.captureValue
 import io.uliss.note_service.eqValue
 import io.uliss.note_service.exception.NonRetryableOutboxException
 import io.uliss.note_service.model.OutboxEventEntity
+import io.uliss.note_service.policy.OpenAiCallBudget
 import io.uliss.note_service.policy.OutboxLeasePolicy
 import io.uliss.note_service.repository.OutboxEventRepository
 import org.junit.jupiter.api.Test
@@ -26,8 +27,8 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-private val INDEX_LEASE: Duration = Duration.ofMillis(156_650)
-private val SUMMARY_LEASE: Duration = Duration.ofMillis(473_200)
+private val INDEX_LEASE: Duration = Duration.ofMillis(166_400)
+private val SUMMARY_LEASE: Duration = Duration.ofMillis(509_600)
 
 private val NOW: Instant = Instant.parse("2026-10-21T10:00:00Z")
 
@@ -36,12 +37,14 @@ class OutboxServiceTest {
     private val outboxEventRepository = Mockito.mock(OutboxEventRepository::class.java)
     private val terminalFailureHandler = Mockito.mock(OutboxTerminalFailureHandler::class.java)
     private val leasePolicy = OutboxLeasePolicy(
-        commonProperties = OpenAiCommonProperties(),
-        chatProperties = OpenAiResponsesChatProperties(),
-        embeddingProperties = OpenAiEmbeddingProperties().apply {
-            timeout = Duration.ofSeconds(60)
-            maxRetries = 1
-        },
+        budget = OpenAiCallBudget(
+            OpenAiCommonProperties(),
+            OpenAiResponsesChatProperties(),
+            OpenAiEmbeddingProperties().apply {
+                timeout = Duration.ofSeconds(60)
+                maxRetries = 1
+            },
+        ),
         outboxProperties = OutboxProperties(),
     )
 

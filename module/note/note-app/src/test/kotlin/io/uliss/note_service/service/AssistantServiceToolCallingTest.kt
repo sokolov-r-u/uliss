@@ -100,7 +100,7 @@ class AssistantServiceToolCallingTest {
         assertEquals(3, searches)
         // Three searches, one refused call, one call that ends the loop.
         assertEquals(5, endless.prompts.size)
-        Mockito.verify(chatTurnService, Mockito.times(3)).extendLease(turn)
+        Mockito.verify(chatTurnService, Mockito.times(4)).extendLease(turn)
     }
 
     private fun startTurn(): ChatTurn {

@@ -1,5 +1,6 @@
 package io.uliss.note_service.config
 
+import com.openai.errors.OpenAIIoException
 import com.sun.net.httpserver.HttpServer
 import io.uliss.note_service.dto.internal.NoteAddendumDraft
 import io.uliss.note_service.dto.internal.NoteBodyDraft
@@ -22,18 +23,23 @@ import org.springframework.ai.openai.OpenAiAudioTranscriptionModel
 import org.springframework.ai.openai.OpenAiEmbeddingModel
 import org.springframework.ai.openai.responses.OpenAiResponsesChatModel
 import org.springframework.ai.openai.responses.OpenAiResponsesChatOptions
+import org.springframework.ai.openai.responses.OpenAiResponsesException
 import org.springframework.boot.autoconfigure.AutoConfigurations
 import org.springframework.boot.env.YamlPropertySourceLoader
 import org.springframework.boot.test.context.runner.ApplicationContextRunner
 import org.springframework.core.io.FileSystemResource
+import reactor.test.StepVerifier
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
 import java.net.InetSocketAddress
 import java.time.Duration
 import java.time.Instant
 import java.util.UUID
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
@@ -179,9 +185,56 @@ class OpenAiResponsesContractTest {
         }
     }
 
+    @Test
+    fun `a failed provider stream propagates its error after emitted text`() {
+        val failedResponse = response("resp_failed", emptyList()) + mapOf(
+            "status" to "failed", "error" to mapOf("code" to "server_error", "message" to "Provider failure"),
+        )
+        val stream = sse(
+            event("response.created", 0, "response" to response("resp_failed", emptyList())),
+            event("response.output_text.delta", 1, "item_id" to "msg_test", "output_index" to 0, "content_index" to 0, "delta" to "Partial"),
+            event("response.failed", 2, "response" to failedResponse),
+        )
+
+        withResponses("text/event-stream", listOf(stream)) { client, _ ->
+            StepVerifier.create(client.prompt().user("Explain this.").stream().content())
+                .expectNext("Partial")
+                .expectError(OpenAiResponsesException::class.java)
+                .verify(Duration.ofSeconds(10))
+        }
+    }
+
+    @Test
+    fun `the SDK retries a transient Responses error with the model's retry setting`() {
+        val answer = json.writeValueAsString(response("resp_retry", listOf(outputMessage("Recovered"))))
+        withResponses("application/json", listOf(null, answer), maxRetries = 1) { client, requests ->
+            assertEquals("Recovered", client.prompt().user("Answer after a retry.").call().content())
+            assertEquals(listOf("/v1/responses", "/v1/responses"), requests.map { it.path })
+        }
+    }
+
+    @Test
+    fun `the Responses SDK times out a provider that never sends headers`() {
+        val release = CountDownLatch(1)
+        val answer = json.writeValueAsString(response("resp_late", emptyList()))
+        withResponses("application/json", listOf(answer), timeout = Duration.ofSeconds(1), beforeReply = {
+            release.await(10, TimeUnit.SECONDS)
+        }) { client, requests ->
+            try {
+                assertFailsWith<OpenAIIoException> { client.prompt().user("Answer before the timeout.").call().content() }
+                assertEquals(1, requests.size)
+            } finally {
+                release.countDown()
+            }
+        }
+    }
+
     private fun withResponses(
         contentType: String,
-        responses: List<String>,
+        responses: List<String?>,
+        maxRetries: Int = 0,
+        timeout: Duration = Duration.ofSeconds(5),
+        beforeReply: () -> Unit = {},
         test: (ChatClient, LinkedBlockingQueue<Request>) -> Unit,
     ) {
         val requests = LinkedBlockingQueue<Request>()
@@ -191,9 +244,11 @@ class OpenAiResponsesContractTest {
             exchange.use {
                 val request = exchange.requestBody.use { json.readTree(it) }
                 requests.add(Request(exchange.requestURI.path, request))
+                beforeReply()
+                val status = if (remaining.isEmpty()) 400 else 503
                 val reply = remaining.removeFirstOrNull()?.toByteArray()
                 if (reply == null) {
-                    exchange.sendResponseHeaders(400, -1)
+                    exchange.sendResponseHeaders(status, -1)
                 } else {
                     exchange.responseHeaders.set("Content-Type", contentType)
                     exchange.sendResponseHeaders(200, reply.size.toLong())
@@ -205,8 +260,8 @@ class OpenAiResponsesContractTest {
         try {
             contextRunner.withPropertyValues(
                 "spring.ai.openai.responses.base-url=http://127.0.0.1:${server.address.port}/v1",
-                "spring.ai.openai.responses.timeout=5s",
-                "spring.ai.openai.responses.max-retries=0",
+                "spring.ai.openai.responses.timeout=$timeout",
+                "spring.ai.openai.responses.max-retries=$maxRetries",
             ).run { context ->
                 val client = ChatClientConfig().chatClient(ChatClient.builder(context.getBean(ChatModel::class.java)))
                 test(client, requests)

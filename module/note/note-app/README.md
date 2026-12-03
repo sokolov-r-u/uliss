@@ -176,8 +176,9 @@ untrusted data. `note.assistant.notes-search` sets `top-k` (5), `min-similarity`
 blank queries included). A blank query, a failed search, or the first call over the limit returns a short text to the
 model. Because every call costs a model round trip and Spring AI's tool loop has no cap of its own, the next call over
 the limit ends the turn, and so does a search whose turn has lost its lease (`NotesSearchAbortedException`, a checked
-exception that Spring AI rethrows). Each search extends the turn's lease by one full lease, because it adds a model call
-to the attempt. Search results are not persisted with the reply.
+exception that Spring AI rethrows). Every tool result that can start another model round renews the lease.
+The default lease is 343.2 seconds and budgets one embedding call, one Responses round, their SDK retries and up to
+eight seconds of backoff per retry, with the turn's safety factor. Search results are not persisted with the reply.
 
 ## Chat context through summary notes
 
@@ -398,7 +399,7 @@ carries its top note's memberships, main first, and every other star has none (i
 The poller claims due work with `FOR UPDATE SKIP LOCKED`, runs each event independently on Boot's
 virtual-thread task executor, and keeps embedding, retrieval, and LLM calls outside database
 transactions. Current defaults are four concurrent events, three outbox attempts, exponential
-backoff with ±20% jitter, and a visibility lease derived from provider timeouts with a safety factor (summary lease ≈ 5.2
+backoff with ±20% jitter, and a visibility lease derived from provider timeouts with a safety factor (summary lease ≈ 5.7
 minutes, kept within 6 by a test of the shipped `application.yaml`).
 
 RAG chunks live in the domain-owned `note.rag_chunks` table. `user_id` and `note_id` are typed
