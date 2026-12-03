@@ -1,7 +1,7 @@
 # Architecture decisions: user-service
 
 Append-only log of architecture decisions. Newest at the end; a reversed decision gets a new entry that names the
-one it replaces. Format: see the repository `CLAUDE.md` ("Architecture decisions").
+one it replaces. Format: see the repository `AGENTS.md` ("Architecture decisions").
 
 ## 2026-10-21 — Only a pending onboarding step can be submitted
 

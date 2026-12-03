@@ -1,7 +1,7 @@
 # Architecture decisions: design system
 
 Append-only log of architecture decisions. Newest at the end; a reversed decision gets a new entry that names the
-one it replaces. Format: see the repository `CLAUDE.md` ("Architecture decisions").
+one it replaces. Format: see the repository `AGENTS.md` ("Architecture decisions").
 
 ## 2026-10-21 — One focus trap for overlays; contrast-safe faint text and field borders
 

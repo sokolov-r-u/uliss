@@ -1,7 +1,7 @@
 # Architecture decisions: cross-module
 
 Append-only log of architecture decisions. Newest at the end; a reversed decision gets a new entry that names the
-one it replaces. Format: see the repository `CLAUDE.md` ("Architecture decisions").
+one it replaces. Format: see the repository `AGENTS.md` ("Architecture decisions").
 
 ## 2026-10-15 — Decision logs live next to the code
 
@@ -243,3 +243,14 @@ one it replaces. Format: see the repository `CLAUDE.md` ("Architecture decisions
 - **Consequences:** the real file stays out of git like `infra/.env`; a missing or invalid file means every flag is
   off. An admin UI later means switching the provider (e.g. Unleash) behind the same OpenFeature calls.
 - **Source:** task `docs/tasks/2026-11-01-note-resummarize.md`, blocks 1–2.
+
+## 2026-12-03 — Shared repository instructions move to AGENTS.md
+
+- **Context:** Uliss is moving from Claude Code to Codex while keeping Claude Code available during the transition.
+- **Decision:** Root and module `AGENTS.md` files own shared instructions. Claude Code imports them from its
+  `CLAUDE.md` files and keeps its client-specific tooling. `.agents/skills/` owns discussion, JVM TDD and debugging.
+  The independent review briefs live in `docs/WORKFLOW_REVIEW.md`.
+- **Consequences:** Existing Claude Code settings and hooks continue to apply there. Matching automatic guard
+  coverage in Codex is a separate migration step. The design prototype and artifact publishing channels stay
+  in their current tools.
+- **Source:** task `docs/tasks/2026-12-03-codex-docs-migration.md`.
