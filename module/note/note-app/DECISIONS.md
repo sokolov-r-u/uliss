@@ -1058,3 +1058,13 @@ one it replaces. Format: see the repository `AGENTS.md` ("Architecture decisions
 - **Consequences:** With the shipped configuration the summary and chat leases are 343.2 seconds. Application-level
   turn and outbox attempt limits still apply independently.
 - **Source:** `docs/tasks/2026-12-03-spring-ai-responses.md`.
+
+## 2026-12-03 — Evaluate chat replies and new summaries in a standalone Gradle task
+
+- **Context:** The service needs repeatable quality comparisons for provider, prompt, and generation changes.
+- **Decision:** Use a dedicated source set with the note service's prompt code, synthetic context and tool results, an
+  eval-only Chat Completions control, and a blind model rubric. Keep full results in a local history identified by
+  revision, corpus, and judge. Use explicit live runs for the two covered generation paths.
+- **Consequences:** Ordinary automated checks need no provider credential. Quality comparisons include individual
+  criteria and replies alongside overall averages. Local reports can be linked to a PR without publishing model text.
+- **Source:** Task `2026-12-03-note-prompt-eval.md`.

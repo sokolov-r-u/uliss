@@ -6,6 +6,7 @@ build/
 # real feature flags hold user ids; infra/flags/flags.example.json is the template
 /infra/flags/flags.json
 /docs/tasks/
+/.local/prompt-eval/
 !gradle/wrapper/gradle-wrapper.jar
 !**/src/main/**/build/
 !**/src/test/**/build/

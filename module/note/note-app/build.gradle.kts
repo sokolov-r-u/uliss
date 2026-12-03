@@ -6,6 +6,13 @@ plugins {
 
 version = "0.0.1"
 
+val promptEval = sourceSets.create("promptEval") {
+    compileClasspath += sourceSets.main.get().output
+    runtimeClasspath += sourceSets.main.get().output
+}
+configurations[promptEval.implementationConfigurationName].extendsFrom(configurations.implementation.get())
+configurations[promptEval.runtimeOnlyConfigurationName].extendsFrom(configurations.runtimeOnly.get())
+
 dependencies {
     implementation(project(":security"))
     implementation(project(":database"))
@@ -36,7 +43,20 @@ dependencies {
     testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
     testImplementation("org.springframework.security:spring-security-test")
     testImplementation("org.jetbrains.kotlin:kotlin-test-junit5")
+    testImplementation(promptEval.output)
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+}
+
+tasks.register<JavaExec>("promptEval") {
+    description = "Run the standalone note prompt evaluation or compare saved runs."
+    group = "verification"
+    classpath = promptEval.runtimeClasspath
+    mainClass = "io.uliss.note_service.eval.PromptEvalKt"
+    workingDir = rootProject.projectDir
+}
+
+tasks.named<ProcessResources>(promptEval.processResourcesTaskName) {
+    from("src/main/resources/application.yaml") { rename { "note-prompt-eval-application.yaml" } }
 }
 
 // SCHEMA.md: NoteSchemaSnapshotIntegrationTest compares it, updateSchemaSnapshot rewrites it

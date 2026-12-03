@@ -7,20 +7,14 @@ import io.uliss.note_service.dto.internal.ChatContext
 import io.uliss.note_service.dto.internal.ChatHistoryCut
 import io.uliss.note_service.dto.internal.ChatTurnRequestResolution
 import io.uliss.note_service.dto.internal.UserBackground
-import io.uliss.note_service.model.ChatMessageEntity
-import io.uliss.note_service.model.ChatMessageRole
 import io.uliss.note_service.model.projection.ChatTurnStatus
 import io.uliss.note_service.service.output.AssistantReplyStream
 import io.uliss.note_service.service.tool.NoteSearch
 import io.uliss.note_service.service.tool.NotesSearchProperties
 import io.uliss.note_service.service.tool.NotesSearchTool
 import io.uliss.note_service.util.ChatPrompts
-import io.uliss.note_service.util.isEmptyAssistantReply
 import org.springframework.ai.chat.client.ChatClient
-import org.springframework.ai.chat.messages.AssistantMessage
-import org.springframework.ai.chat.messages.Message
-import org.springframework.ai.chat.messages.SystemMessage
-import org.springframework.ai.chat.messages.UserMessage
+import org.springframework.ai.chat.messages.MessageType
 import org.springframework.ai.chat.model.ChatResponse
 import org.springframework.ai.openai.responses.OpenAiResponsesChatOptions
 import org.springframework.stereotype.Service
@@ -206,15 +200,11 @@ class AssistantService(
     ): Flux<String> = Flux.defer {
         val chatId = resolution.turn.chatId
         val cut = resolution.cut
-        val history = toAiMessages(resolution.history)
-        logContext(chatId, cut, history.size)
-        val background = listOfNotNull(
-            userBackground?.let { SystemMessage(ChatPrompts.userBackgroundMessage(it)) },
-            cut?.let { SystemMessage(ChatPrompts.chatNotesMessage(it.notes)) },
-        )
+        val messages = ChatPrompts.replyMessages(userBackground, cut?.notes, resolution.history)
+        logContext(chatId, cut, messages.count { it.messageType != MessageType.SYSTEM })
         chatClient.prompt()
             .system(ChatPrompts.CHAT_SYSTEM_PROMPT)
-            .messages(background + history)
+            .messages(messages)
             .tools(notesSearchTool)
             .options(
                 OpenAiResponsesChatOptions.builder()
@@ -295,15 +285,6 @@ class AssistantService(
 
         ChatTurnStatus.GENERATING -> error("a generating turn cannot be a terminal replay")
     }
-
-    private fun toAiMessages(history: List<ChatMessageEntity>): List<Message> = history
-        .filterNot { it.isEmptyAssistantReply() }
-        .map {
-            when (it.role) {
-                ChatMessageRole.USER -> UserMessage(it.content)
-                ChatMessageRole.ASSISTANT -> AssistantMessage(it.content)
-            }
-        }
 
     private companion object {
         /** A cancel can race the generation's last event on another thread; the sink must not drop its outcome. */
