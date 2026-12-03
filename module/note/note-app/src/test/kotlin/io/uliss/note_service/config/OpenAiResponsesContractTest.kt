@@ -1,0 +1,240 @@
+package io.uliss.note_service.config
+
+import com.sun.net.httpserver.HttpServer
+import io.uliss.note_service.dto.internal.NoteAddendumDraft
+import io.uliss.note_service.dto.internal.NoteBodyDraft
+import io.uliss.note_service.dto.internal.NoteDraft
+import io.uliss.note_service.repository.RetrievedChunk
+import io.uliss.note_service.service.tool.NotesSearchProperties
+import io.uliss.note_service.service.tool.NotesSearchTool
+import org.junit.jupiter.api.Test
+import org.springframework.ai.audio.transcription.TranscriptionModel
+import org.springframework.ai.chat.client.ChatClient
+import org.springframework.ai.chat.messages.SystemMessage
+import org.springframework.ai.chat.model.ChatModel
+import org.springframework.ai.embedding.EmbeddingModel
+import org.springframework.ai.model.openai.autoconfigure.OpenAiAudioTranscriptionAutoConfiguration
+import org.springframework.ai.model.openai.autoconfigure.OpenAiChatAutoConfiguration
+import org.springframework.ai.model.openai.autoconfigure.OpenAiEmbeddingAutoConfiguration
+import org.springframework.ai.model.openai.autoconfigure.OpenAiResponsesChatAutoConfiguration
+import org.springframework.ai.model.tool.autoconfigure.ToolCallingAutoConfiguration
+import org.springframework.ai.openai.OpenAiAudioTranscriptionModel
+import org.springframework.ai.openai.OpenAiEmbeddingModel
+import org.springframework.ai.openai.responses.OpenAiResponsesChatModel
+import org.springframework.ai.openai.responses.OpenAiResponsesChatOptions
+import org.springframework.boot.autoconfigure.AutoConfigurations
+import org.springframework.boot.env.YamlPropertySourceLoader
+import org.springframework.boot.test.context.runner.ApplicationContextRunner
+import org.springframework.core.io.FileSystemResource
+import tools.jackson.databind.JsonNode
+import tools.jackson.databind.json.JsonMapper
+import java.net.InetSocketAddress
+import java.time.Duration
+import java.time.Instant
+import java.util.UUID
+import java.util.concurrent.LinkedBlockingQueue
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
+
+class OpenAiResponsesContractTest {
+
+    private val json = JsonMapper.builder().build()
+    private val contextRunner = ApplicationContextRunner()
+        .withConfiguration(
+            AutoConfigurations.of(
+                ToolCallingAutoConfiguration::class.java,
+                OpenAiChatAutoConfiguration::class.java,
+                OpenAiResponsesChatAutoConfiguration::class.java,
+                OpenAiEmbeddingAutoConfiguration::class.java,
+                OpenAiAudioTranscriptionAutoConfiguration::class.java,
+            )
+        )
+        .withInitializer { context ->
+            YamlPropertySourceLoader()
+                .load("note defaults", FileSystemResource("src/main/resources/application.yaml"))
+                .forEach { context.environment.propertySources.addLast(it) }
+        }
+        .withPropertyValues("spring.ai.openai.api-key=test")
+
+    @Test
+    fun `the application selects the Responses model for text and preserves the other model types`() {
+        contextRunner.run { context ->
+            assertIs<OpenAiResponsesChatModel>(context.getBean(ChatModel::class.java))
+            assertIs<OpenAiEmbeddingModel>(context.getBean(EmbeddingModel::class.java))
+            assertIs<OpenAiAudioTranscriptionModel>(context.getBean(TranscriptionModel::class.java))
+        }
+    }
+
+    @Test
+    fun `the Responses stream relays notes search results and emits text and cached token usage`() {
+        val toolCall = json.readTree(
+            """{"type":"function_call","id":"fc_test","call_id":"call_test","name":"searchNotes","arguments":"{\"query\":\"music\"}","status":"completed"}"""
+        )
+        val searchRequested = sse(
+            event("response.created", 0, "response" to response("resp_search", emptyList())),
+            event("response.output_item.done", 1, "output_index" to 0, "item" to toolCall),
+            event("response.completed", 2, "response" to response("resp_search", listOf(toolCall))),
+        )
+        val message = outputMessage("I found Satori.")
+        val answer = sse(
+            event("response.created", 0, "response" to response("resp_answer", emptyList())),
+            event("response.output_text.delta", 1, "item_id" to "msg_test", "output_index" to 0, "content_index" to 0, "delta" to "I found"),
+            event("response.output_text.delta", 2, "item_id" to "msg_test", "output_index" to 0, "content_index" to 0, "delta" to " Satori."),
+            event("response.output_item.done", 3, "output_index" to 0, "item" to message),
+            event("response.completed", 4, "response" to response("resp_answer", listOf(message))),
+        )
+
+        withResponses("text/event-stream", listOf(searchRequested, answer)) { client, requests ->
+            val tool = NotesSearchTool(
+                chatId = UUID.randomUUID(),
+                search = { query, _, _ ->
+                    assertEquals("music", query)
+                    listOf(RetrievedChunk(UUID.randomUUID(), 0, "Loves Satori.", 0.9, "Satori", Instant.EPOCH))
+                },
+                properties = NotesSearchProperties(topK = 3, minSimilarity = 0.6, maxCallsPerTurn = 3),
+                keepLease = { true },
+                onSearchStarted = {},
+                onSearchFinished = {},
+            )
+            val chunks = client.prompt()
+                .system("Reply about the user's notes.")
+                .messages(SystemMessage("The user likes music."))
+                .user("What music do I like?")
+                .tools(tool)
+                .options(
+                    OpenAiResponsesChatOptions.builder().reasoningEffort("none").verbosity("low").promptCacheKey("chat-test")
+                )
+                .stream()
+                .chatResponse()
+                .collectList()
+                .block(Duration.ofSeconds(10))
+            val responses = assertNotNull(chunks)
+            assertEquals(
+                listOf("I found", " Satori."),
+                responses.mapNotNull { it.result?.output?.text?.takeIf(String::isNotEmpty) },
+            )
+            val usage = responses.last().metadata.usage
+            assertEquals(24, usage.promptTokens)
+            // The advisor aggregates prompt and completion counts but keeps the current round's cache count.
+            assertEquals(4L, usage.cacheReadInputTokens)
+            assertEquals(10, usage.completionTokens)
+
+            assertEquals(2, requests.size)
+            val (initial, continuation) = requests.toList()
+            for (request in requests) {
+                val body = request.body
+                assertEquals("/v1/responses", request.path)
+                assertEquals("gpt-5.6-luna", body.path("model").asString())
+                assertEquals("none", body.at("/reasoning/effort").asString())
+                assertEquals("low", body.at("/text/verbosity").asString())
+                assertEquals("chat-test", body.path("prompt_cache_key").asString())
+                assertTrue(body.path("stream").asBoolean())
+                assertFalse(body.has("temperature"))
+                assertFalse(body.path("store").asBoolean())
+                assertEquals("searchNotes", body.at("/tools/0/name").asString())
+            }
+            assertEquals("Reply about the user's notes.", initial.body.path("instructions").asString())
+            assertEquals("developer", initial.body.at("/input/0/role").asString())
+            assertEquals("The user likes music.", initial.body.at("/input/0/content").asString())
+            assertEquals("What music do I like?", initial.body.at("/input/1/content").asString())
+            val toolOutput = continuation.body.path("input").first { it.path("type").asString() == "function_call_output" }
+            assertEquals("call_test", toolOutput.path("call_id").asString())
+            assertTrue(toolOutput.path("output").asString().contains("Loves Satori."))
+        }
+    }
+
+    @Test
+    fun `all summary draft types use strict Responses JSON Schema and decode the output text`() {
+        val drafts = listOf(
+            NoteDraft("Satori", "Main thought", listOf("Detail")),
+            NoteBodyDraft("Main thought", listOf("Detail")),
+            NoteAddendumDraft(true, null, null),
+        )
+        val replies = drafts.map { draft ->
+            json.writeValueAsString(response("resp_draft", listOf(outputMessage(json.writeValueAsString(draft)))))
+        }
+        withResponses("application/json", replies) { client, requests ->
+            for (draft in drafts) {
+                val parsed = client.prompt().user("Summarize this discussion.")
+                    .options(OpenAiResponsesChatOptions.builder().reasoningEffort("medium").verbosity("low"))
+                    .call().entity(draft.javaClass) { it.useProviderStructuredOutput() }
+                assertEquals(draft, parsed)
+            }
+            assertEquals(drafts.size, requests.size)
+            for ((request, draft) in requests.zip(drafts)) {
+                assertEquals("/v1/responses", request.path)
+                assertEquals("medium", request.body.at("/reasoning/effort").asString())
+                assertEquals("low", request.body.at("/text/verbosity").asString())
+                val format = request.body.at("/text/format")
+                assertEquals("json_schema", format.path("type").asString())
+                assertTrue(format.path("strict").asBoolean())
+                assertFalse(format.at("/schema/additionalProperties").asBoolean())
+                val fields = json.valueToTree<JsonNode>(draft).propertyNames().toSet()
+                assertEquals(fields, format.at("/schema/properties").propertyNames().toSet())
+                assertEquals(fields, format.at("/schema/required").values().map { it.asString() }.toSet())
+            }
+        }
+    }
+
+    private fun withResponses(
+        contentType: String,
+        responses: List<String>,
+        test: (ChatClient, LinkedBlockingQueue<Request>) -> Unit,
+    ) {
+        val requests = LinkedBlockingQueue<Request>()
+        val remaining = ArrayDeque(responses)
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/") { exchange ->
+            exchange.use {
+                val request = exchange.requestBody.use { json.readTree(it) }
+                requests.add(Request(exchange.requestURI.path, request))
+                val reply = remaining.removeFirstOrNull()?.toByteArray()
+                if (reply == null) {
+                    exchange.sendResponseHeaders(400, -1)
+                } else {
+                    exchange.responseHeaders.set("Content-Type", contentType)
+                    exchange.sendResponseHeaders(200, reply.size.toLong())
+                    exchange.responseBody.write(reply)
+                }
+            }
+        }
+        server.start()
+        try {
+            contextRunner.withPropertyValues(
+                "spring.ai.openai.responses.base-url=http://127.0.0.1:${server.address.port}/v1",
+                "spring.ai.openai.responses.timeout=5s",
+                "spring.ai.openai.responses.max-retries=0",
+            ).run { context ->
+                val client = ChatClientConfig().chatClient(ChatClient.builder(context.getBean(ChatModel::class.java)))
+                test(client, requests)
+            }
+        } finally {
+            server.stop(0)
+        }
+    }
+
+    private fun response(id: String, output: List<JsonNode>) = mapOf(
+        "id" to id, "object" to "response", "model" to "gpt-5.6-luna", "created_at" to 1,
+        "status" to "completed", "output" to output,
+        "usage" to json.readTree(
+            """{"input_tokens":12,"input_tokens_details":{"cached_tokens":4},"output_tokens":5,"output_tokens_details":{"reasoning_tokens":0},"total_tokens":17}"""
+        ),
+    )
+
+    private fun outputMessage(text: String): JsonNode = json.valueToTree(
+        mapOf(
+            "type" to "message", "id" to "msg_test", "role" to "assistant", "status" to "completed",
+            "content" to listOf(mapOf("type" to "output_text", "text" to text, "annotations" to emptyList<String>())),
+        )
+    )
+
+    private fun event(type: String, sequence: Int, vararg fields: Pair<String, Any>): String =
+        json.writeValueAsString(mapOf("type" to type, "sequence_number" to sequence) + fields)
+
+    private fun sse(vararg events: String): String = events.joinToString("") { "data: $it\n\n" }
+
+    private data class Request(val path: String, val body: JsonNode)
+}

@@ -11,7 +11,7 @@ import io.uliss.note_service.service.handler.UserProfileRefreshRequestedHandler
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito
 import org.springframework.ai.chat.client.ChatClient
-import org.springframework.ai.openai.OpenAiChatOptions
+import org.springframework.ai.openai.responses.OpenAiResponsesChatOptions
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.jdbc.core.JdbcTemplate
 import tools.jackson.databind.ObjectMapper
@@ -65,7 +65,7 @@ class UserProfileRefreshIntegrationTest : NoteIntegrationTest() {
         Mockito.`when`(chatClient.prompt()).thenReturn(request)
         Mockito.`when`(request.system(anyValue<String>())).thenReturn(request)
         Mockito.`when`(request.user(anyValue<String>())).thenReturn(request)
-        Mockito.`when`(request.options(anyValue<OpenAiChatOptions.Builder>())).thenReturn(request)
+        Mockito.`when`(request.options(anyValue<OpenAiResponsesChatOptions.Builder>())).thenReturn(request)
         Mockito.`when`(request.call()).thenReturn(response)
         Mockito.`when`(response.content()).thenReturn(answers.first(), *answers.drop(1).toTypedArray())
     }

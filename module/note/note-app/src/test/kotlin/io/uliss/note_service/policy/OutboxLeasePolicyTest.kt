@@ -3,7 +3,7 @@ package io.uliss.note_service.policy
 import io.uliss.note_service.outbox.OutboxEventType
 import io.uliss.note_service.outbox.OutboxProperties
 import org.junit.jupiter.api.Test
-import org.springframework.ai.model.openai.autoconfigure.OpenAiChatProperties
+import org.springframework.ai.model.openai.autoconfigure.OpenAiResponsesChatProperties
 import org.springframework.ai.model.openai.autoconfigure.OpenAiCommonProperties
 import org.springframework.ai.model.openai.autoconfigure.OpenAiEmbeddingProperties
 import java.time.Duration
@@ -26,7 +26,7 @@ class OutboxLeasePolicyTest {
 
     private fun policy(
         common: OpenAiCommonProperties = OpenAiCommonProperties(),
-        chat: OpenAiChatProperties = OpenAiChatProperties(),
+        chat: OpenAiResponsesChatProperties = OpenAiResponsesChatProperties(),
         embedding: OpenAiEmbeddingProperties = embedding(),
     ) = OutboxLeasePolicy(common, chat, embedding, OutboxProperties(leaseSafetyFactor = 1.3))
 
@@ -77,7 +77,7 @@ class OutboxLeasePolicyTest {
 
     @Test
     fun `chat-level timeout and retries take precedence over the common ones`() {
-        val chat = OpenAiChatProperties().apply {
+        val chat = OpenAiResponsesChatProperties().apply {
             timeout = Duration.ofSeconds(300)
             maxRetries = 1
         }
@@ -103,7 +103,7 @@ class OutboxLeasePolicyTest {
 
     @Test
     fun `SDK backoff between retries is capped at eight seconds`() {
-        val chat = OpenAiChatProperties().apply { maxRetries = 6 }
+        val chat = OpenAiResponsesChatProperties().apply { maxRetries = 6 }
 
         // embedding 120.5s + chat (60s * 7 + 0.5 + 1 + 2 + 4 + 8 + 8) 443.5s = 564s, * 1.3
         assertEquals(
@@ -122,7 +122,7 @@ class OutboxLeasePolicyTest {
 
         val policy = OutboxLeasePolicy(
             bind("spring.ai.openai", OpenAiCommonProperties::class.java),
-            bind("spring.ai.openai.chat", OpenAiChatProperties::class.java),
+            bind("spring.ai.openai.responses", OpenAiResponsesChatProperties::class.java),
             bind("spring.ai.openai.embedding", OpenAiEmbeddingProperties::class.java),
             binder.bind("note.outbox", OutboxProperties::class.java).get(),
         )

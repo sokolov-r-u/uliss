@@ -15,7 +15,7 @@ import io.uliss.note_service.service.UserProfileService
 import io.uliss.note_service.util.ChatPrompts
 import io.uliss.note_service.util.SummaryRetrievalQuery
 import org.springframework.ai.chat.client.ChatClient
-import org.springframework.ai.openai.OpenAiChatOptions
+import org.springframework.ai.openai.responses.OpenAiResponsesChatOptions
 import org.springframework.stereotype.Component
 import tools.jackson.databind.ObjectMapper
 
@@ -60,7 +60,7 @@ class NoteResummarizeRequestedHandler(
             .system(ChatPrompts.NOTE_SUMMARY_SYSTEM_PROMPT)
             .user(ChatPrompts.noteSummaryUserPrompt(context, place, relatedChunks, note.title, note.icon, background))
             .options(
-                OpenAiChatOptions.builder()
+                OpenAiResponsesChatOptions.builder()
                     .reasoningEffort(properties.reasoningEffort)
                     .verbosity(properties.verbosity)
             )

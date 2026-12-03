@@ -11,7 +11,7 @@ import io.uliss.note_service.policy.OutboxLeasePolicy
 import io.uliss.note_service.repository.OutboxEventRepository
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito
-import org.springframework.ai.model.openai.autoconfigure.OpenAiChatProperties
+import org.springframework.ai.model.openai.autoconfigure.OpenAiResponsesChatProperties
 import org.springframework.ai.model.openai.autoconfigure.OpenAiCommonProperties
 import org.springframework.ai.model.openai.autoconfigure.OpenAiEmbeddingProperties
 import java.time.Duration
@@ -37,7 +37,7 @@ class OutboxServiceTest {
     private val terminalFailureHandler = Mockito.mock(OutboxTerminalFailureHandler::class.java)
     private val leasePolicy = OutboxLeasePolicy(
         commonProperties = OpenAiCommonProperties(),
-        chatProperties = OpenAiChatProperties(),
+        chatProperties = OpenAiResponsesChatProperties(),
         embeddingProperties = OpenAiEmbeddingProperties().apply {
             timeout = Duration.ofSeconds(60)
             maxRetries = 1

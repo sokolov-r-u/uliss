@@ -3,7 +3,7 @@ package io.uliss.note_service.policy
 import io.uliss.note_service.outbox.OutboxEventType
 import io.uliss.note_service.outbox.OutboxProperties
 import org.springframework.ai.model.openai.autoconfigure.OpenAiAutoConfigurationUtil
-import org.springframework.ai.model.openai.autoconfigure.OpenAiChatProperties
+import org.springframework.ai.model.openai.autoconfigure.OpenAiResponsesChatProperties
 import org.springframework.ai.model.openai.autoconfigure.OpenAiCommonProperties
 import org.springframework.ai.model.openai.autoconfigure.OpenAiEmbeddingProperties
 import org.springframework.stereotype.Component
@@ -24,7 +24,7 @@ private const val SDK_BACKOFF_MAX_SECONDS = 8.0
 @Component
 class OutboxLeasePolicy(
     commonProperties: OpenAiCommonProperties,
-    chatProperties: OpenAiChatProperties,
+    chatProperties: OpenAiResponsesChatProperties,
     embeddingProperties: OpenAiEmbeddingProperties,
     outboxProperties: OutboxProperties,
 ) {

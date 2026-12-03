@@ -47,7 +47,7 @@ import org.springframework.ai.chat.metadata.ChatResponseMetadata
 import org.springframework.ai.chat.metadata.DefaultUsage
 import org.springframework.ai.chat.model.ChatResponse
 import org.springframework.ai.chat.model.Generation
-import org.springframework.ai.openai.OpenAiChatOptions
+import org.springframework.ai.openai.responses.OpenAiResponsesChatOptions
 import reactor.core.publisher.Flux
 import reactor.core.publisher.Sinks
 import reactor.test.StepVerifier
@@ -108,7 +108,7 @@ class AssistantServiceTest {
         Mockito.`when`(chatClient.prompt()).thenReturn(requestSpec)
         Mockito.`when`(requestSpec.system(ChatPrompts.CHAT_SYSTEM_PROMPT)).thenReturn(requestSpec)
         Mockito.`when`(requestSpec.messages(anyValue<List<Message>>())).thenReturn(requestSpec)
-        Mockito.`when`(requestSpec.options(anyValue<OpenAiChatOptions.Builder>())).thenReturn(requestSpec)
+        Mockito.`when`(requestSpec.options(anyValue<OpenAiResponsesChatOptions.Builder>())).thenReturn(requestSpec)
         Mockito.`when`(requestSpec.tools(anyValue<Any>())).thenReturn(requestSpec)
     }
 
@@ -202,7 +202,7 @@ class AssistantServiceTest {
         assertEquals("hello", (captor.value[1] as AssistantMessage).text)
         val options = (Mockito.mockingDetails(requestSpec).invocations
             .single { it.method.name == "options" }
-            .arguments[0] as OpenAiChatOptions.Builder).build()
+            .arguments[0] as OpenAiResponsesChatOptions.Builder).build()
         assertEquals("low", options.reasoningEffort)
         assertEquals("low", options.verbosity)
         assertEquals(chatId.toString(), options.promptCacheKey)

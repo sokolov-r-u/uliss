@@ -11,19 +11,17 @@ migrations, never edited by hand.
 
 ## AI providers and configuration
 
-Chat and summarization use the provider-neutral Spring AI `ChatClient`, backed by OpenAI
-`gpt-5.6-luna`. RAG uses Spring AI's `EmbeddingModel` with OpenAI `text-embedding-3-small` at 1536
-dimensions. The required credential is `OPENAI_API_KEY`; `OPENAI_CHAT_MODEL` and
-`OPENAI_EMBEDDING_MODEL` override the defaults.
+Text generation uses the provider-neutral Spring AI `ChatClient` with OpenAI Responses
+(`/v1/responses`, `spring.ai.openai.chat.api=responses`). Model and SDK settings are under
+`spring.ai.openai.responses`; `OPENAI_CHAT_MODEL` overrides the default `gpt-5.6-luna`.
+RAG uses Spring AI's `EmbeddingModel` with OpenAI `text-embedding-3-small` at 1536 dimensions;
+`OPENAI_EMBEDDING_MODEL` overrides it. The required credential is `OPENAI_API_KEY`.
 
-`spring.ai.model.chat=openai` and `spring.ai.model.embedding=openai` select the providers explicitly.
-Chat replies and summaries pass OpenAI-specific `reasoningEffort` and `verbosity` per call (`note.assistant.*` and
-`note.summary.*`); chat replies also set `promptCacheKey` to the chat ID so each turn reuses the cached
-prefix (the chat's notes and the history). Chat replies use `reasoningEffort: none`: they send the notes search tool, which Chat Completions
-rejects on gpt-5.6 with any other effort (moving to the Responses API is in `docs/TECH_DEBT.md`). DeepSeek stays
-configured but inactive; switching back to
-`spring.ai.model.chat=deepseek` (with `DEEPSEEK_API_KEY`) also requires removing those OpenAI per-call
-options from `AssistantService` and `NoteSummaryRequestedHandler`.
+`spring.ai.model.chat=openai` and `spring.ai.model.embedding=openai` select the providers.
+The text scenarios pass their configured reasoning effort and verbosity per call. Chat uses `none`,
+title and AI edit use `low`, and summaries and profile use `medium`. Chat replies set `promptCacheKey` to the
+chat ID for reuse of the notes and history prefix. DeepSeek is inactive. Selecting it as a chat provider
+also requires adapting the per-call options listed in [AGENTS.md](AGENTS.md).
 
 Dictation uses Spring AI's `TranscriptionModel` (`OpenAiAudioTranscriptionModel`, auto-configured) with
 `gpt-4o-transcribe`; `OPENAI_TRANSCRIPTION_MODEL` overrides it (for example `gpt-4o-mini-transcribe`). The language is

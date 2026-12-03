@@ -22,7 +22,7 @@ import org.springframework.ai.chat.messages.Message
 import org.springframework.ai.chat.messages.SystemMessage
 import org.springframework.ai.chat.messages.UserMessage
 import org.springframework.ai.chat.model.ChatResponse
-import org.springframework.ai.openai.OpenAiChatOptions
+import org.springframework.ai.openai.responses.OpenAiResponsesChatOptions
 import org.springframework.stereotype.Service
 import reactor.core.Disposable
 import reactor.core.Disposables
@@ -217,7 +217,7 @@ class AssistantService(
             .messages(background + history)
             .tools(notesSearchTool)
             .options(
-                OpenAiChatOptions.builder()
+                OpenAiResponsesChatOptions.builder()
                     .reasoningEffort(properties.reasoningEffort)
                     .verbosity(properties.verbosity)
                     // Routes every turn of a chat to the same prompt cache; the prefix is the notes and the growing history.
