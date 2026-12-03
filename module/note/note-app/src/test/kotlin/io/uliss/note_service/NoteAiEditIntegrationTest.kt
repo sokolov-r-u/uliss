@@ -19,7 +19,7 @@ import org.hamcrest.Matchers
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito
 import org.springframework.ai.chat.client.ChatClient
-import org.springframework.ai.openai.OpenAiChatOptions
+import org.springframework.ai.openai.responses.OpenAiResponsesChatOptions
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.http.MediaType
 import org.springframework.jdbc.core.JdbcTemplate
@@ -111,7 +111,7 @@ class NoteAiEditIntegrationTest : NoteIntegrationTest() {
         Mockito.`when`(chatClient.prompt()).thenReturn(request)
         Mockito.`when`(request.system(Mockito.anyString())).thenReturn(request)
         Mockito.`when`(request.user(Mockito.anyString())).thenReturn(request)
-        Mockito.`when`(request.options(anyValue<OpenAiChatOptions.Builder>())).thenReturn(request)
+        Mockito.`when`(request.options(anyValue<OpenAiResponsesChatOptions.Builder>())).thenReturn(request)
         Mockito.`when`(request.stream()).thenReturn(stream)
         Mockito.`when`(stream.content()).thenReturn(tokens)
     }

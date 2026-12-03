@@ -4,7 +4,7 @@ import io.uliss.logging.logger.AppLogger
 import io.uliss.note_service.util.ChatTitlePrompts
 import io.uliss.note_service.util.TitleNormalizer
 import org.springframework.ai.chat.client.ChatClient
-import org.springframework.ai.openai.OpenAiChatOptions
+import org.springframework.ai.openai.responses.OpenAiResponsesChatOptions
 import org.springframework.stereotype.Service
 import org.springframework.transaction.support.TransactionSynchronization
 import org.springframework.transaction.support.TransactionSynchronizationManager
@@ -72,7 +72,7 @@ class ChatTitleService(
             .system(ChatTitlePrompts.SYSTEM_PROMPT)
             .user(head(message))
             .options(
-                OpenAiChatOptions.builder()
+                OpenAiResponsesChatOptions.builder()
                     .reasoningEffort(properties.reasoningEffort)
                     .verbosity(properties.verbosity)
             )

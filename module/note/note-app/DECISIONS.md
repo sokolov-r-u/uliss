@@ -1033,3 +1033,28 @@ one it replaces. Format: see the repository `AGENTS.md` ("Architecture decisions
 - **Consequences:** a note is partly written while its chain runs. A note at the 100 000-character limit stops the
   chain and keeps the chat blocked (`docs/TECH_DEBT.md`). "Summarize again" keeps reading the whole chat.
 - **Source:** task `docs/tasks/2026-11-17-chat-tail-limit.md`, block 3.
+
+## 2026-12-03 — OpenAI Responses for text generation
+
+- **Context:** The eval baseline is Chat Completions at `40af25cce5a2e806d1fb5af325800929590074cb`
+  (Spring Boot 4.2.0, Spring AI 2.1.0). Use that revision's prompt builders, draft schemas and
+  `src/main/resources/application.yaml` to reproduce the old requests.
+- **Decision:** Auto-configure one stateless OpenAI Responses model for the shared `ChatClient`.
+  Preserve the baseline model `gpt-5.6-luna` (`OPENAI_CHAT_MODEL` override), omit temperature, and keep
+  the per-purpose reasoning/verbosity pairs: chat `none/low`, title `low/low`, AI edit `low/medium`,
+  summary `medium/low`, and profile `medium/medium`. The chat keeps the chat ID as its prompt cache key
+  and `searchNotes` as a local function. The text SDK timeout and retry count stay at 60 seconds and 2 retries.
+- **Consequences:** Spring AI replays the prompt and tool results within the request loop; native summary schemas
+  travel in `text.format`. The subsequent eval can compare the baseline and Responses with the same model inputs.
+- **Source:** `docs/tasks/2026-12-03-spring-ai-responses.md`.
+
+## 2026-12-03 — Responses and embedding budgets for leases
+
+- **Context:** The chat-turn policy used generic Spring HTTP client settings. Spring AI builds its OpenAI clients
+  with SDK settings resolved from the model and common properties.
+- **Decision:** Chat-turn and outbox leases share the SDK call budgets. Include all attempts and the SDK's
+  eight-second cap on each retry delay, including `Retry-After`. A turn lease covers one Responses round and
+  one embedding call; each search tool result that can trigger another round refreshes it under the same fence.
+- **Consequences:** With the shipped configuration the summary and chat leases are 343.2 seconds. Application-level
+  turn and outbox attempt limits still apply independently.
+- **Source:** `docs/tasks/2026-12-03-spring-ai-responses.md`.

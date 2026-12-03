@@ -33,10 +33,7 @@ class NotesSearchTool(
         if (call > properties.maxCallsPerTurn + 1) {
             throw NotesSearchAbortedException("chat=$chatId kept calling searchNotes after the limit")
         }
-        if (call > properties.maxCallsPerTurn) return ChatPrompts.NOTES_SEARCH_LIMIT_REACHED
-        val trimmed = query.trim()
-        if (trimmed.isEmpty()) return ChatPrompts.NOTES_SEARCH_BLANK_QUERY
-
+        // Even a blank or refused search can lead to another model round.
         val leaseKept = try {
             keepLease()
         } catch (ex: Exception) {
@@ -44,6 +41,10 @@ class NotesSearchTool(
             return ChatPrompts.NOTES_SEARCH_UNAVAILABLE
         }
         if (!leaseKept) throw NotesSearchAbortedException("chat=$chatId turn lost its lease before a notes search")
+
+        if (call > properties.maxCallsPerTurn) return ChatPrompts.NOTES_SEARCH_LIMIT_REACHED
+        val trimmed = query.trim()
+        if (trimmed.isEmpty()) return ChatPrompts.NOTES_SEARCH_BLANK_QUERY
 
         onSearchStarted()
         return try {

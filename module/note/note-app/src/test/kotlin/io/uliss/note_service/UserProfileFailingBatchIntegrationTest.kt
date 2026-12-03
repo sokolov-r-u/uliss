@@ -18,7 +18,7 @@ import io.uliss.note_service.service.handler.UserProfileRefreshTerminalFailureHa
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito
 import org.springframework.ai.chat.client.ChatClient
-import org.springframework.ai.openai.OpenAiChatOptions
+import org.springframework.ai.openai.responses.OpenAiResponsesChatOptions
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.test.context.TestPropertySource
@@ -158,7 +158,7 @@ class UserProfileFailingBatchIntegrationTest : NoteIntegrationTest() {
             lastUser = it.getArgument(0)
             request
         }
-        Mockito.`when`(request.options(anyValue<OpenAiChatOptions.Builder>())).thenReturn(request)
+        Mockito.`when`(request.options(anyValue<OpenAiResponsesChatOptions.Builder>())).thenReturn(request)
         Mockito.`when`(request.call()).thenReturn(response)
         Mockito.`when`(response.content()).thenAnswer {
             if ("POISON" in lastUser) error("the provider refused the batch")

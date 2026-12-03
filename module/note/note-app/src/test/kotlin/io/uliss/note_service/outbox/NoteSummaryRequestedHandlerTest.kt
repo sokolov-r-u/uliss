@@ -31,7 +31,7 @@ import io.uliss.note_service.util.ChatPrompts
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito
 import org.springframework.ai.chat.client.ChatClient
-import org.springframework.ai.openai.OpenAiChatOptions
+import org.springframework.ai.openai.responses.OpenAiResponsesChatOptions
 import tools.jackson.databind.json.JsonMapper
 import java.time.Instant
 import java.util.UUID
@@ -104,7 +104,7 @@ class NoteSummaryRequestedHandlerTest {
         Mockito.`when`(chatClient.prompt()).thenReturn(requestSpec)
         Mockito.`when`(requestSpec.system(anyValue<String>())).thenReturn(requestSpec)
         Mockito.`when`(requestSpec.user(anyValue<String>())).thenReturn(requestSpec)
-        Mockito.`when`(requestSpec.options(anyValue<OpenAiChatOptions.Builder>())).thenReturn(requestSpec)
+        Mockito.`when`(requestSpec.options(anyValue<OpenAiResponsesChatOptions.Builder>())).thenReturn(requestSpec)
         Mockito.`when`(requestSpec.call()).thenReturn(callResponseSpec)
         Mockito.`when`(callResponseSpec.entity(Mockito.eq(NoteDraft::class.java), anyValue()))
             .thenReturn(NoteDraft("Ownership columns", "  Final summary  ", null))
@@ -138,7 +138,7 @@ class NoteSummaryRequestedHandlerTest {
         assertEquals(ChatPrompts.NOTE_SUMMARY_SYSTEM_PROMPT, systemPrompt)
         val options = (Mockito.mockingDetails(requestSpec).invocations
             .single { it.method.name == "options" }
-            .arguments[0] as OpenAiChatOptions.Builder).build()
+            .arguments[0] as OpenAiResponsesChatOptions.Builder).build()
         assertEquals("medium", options.reasoningEffort)
         assertEquals("low", options.verbosity)
         @Suppress("UNCHECKED_CAST")
@@ -333,7 +333,7 @@ class NoteSummaryRequestedHandlerTest {
         Mockito.`when`(chatClient.prompt()).thenReturn(requestSpec)
         Mockito.`when`(requestSpec.system(anyValue<String>())).thenReturn(requestSpec)
         Mockito.`when`(requestSpec.user(anyValue<String>())).thenReturn(requestSpec)
-        Mockito.`when`(requestSpec.options(anyValue<OpenAiChatOptions.Builder>())).thenReturn(requestSpec)
+        Mockito.`when`(requestSpec.options(anyValue<OpenAiResponsesChatOptions.Builder>())).thenReturn(requestSpec)
         Mockito.`when`(requestSpec.call()).thenReturn(callResponseSpec)
         Mockito.`when`(callResponseSpec.entity(Mockito.eq(NoteDraft::class.java), anyValue()))
             .thenReturn(NoteDraft("Title", "Summary", null))
@@ -372,7 +372,7 @@ class NoteSummaryRequestedHandlerTest {
         Mockito.`when`(chatClient.prompt()).thenReturn(requestSpec)
         Mockito.`when`(requestSpec.system(anyValue<String>())).thenReturn(requestSpec)
         Mockito.`when`(requestSpec.user(anyValue<String>())).thenReturn(requestSpec)
-        Mockito.`when`(requestSpec.options(anyValue<OpenAiChatOptions.Builder>())).thenReturn(requestSpec)
+        Mockito.`when`(requestSpec.options(anyValue<OpenAiResponsesChatOptions.Builder>())).thenReturn(requestSpec)
         return requestSpec
     }
 
@@ -392,7 +392,7 @@ class NoteSummaryRequestedHandlerTest {
         Mockito.`when`(chatClient.prompt()).thenReturn(requestSpec)
         Mockito.`when`(requestSpec.system(anyValue<String>())).thenReturn(requestSpec)
         Mockito.`when`(requestSpec.user(anyValue<String>())).thenReturn(requestSpec)
-        Mockito.`when`(requestSpec.options(anyValue<OpenAiChatOptions.Builder>())).thenReturn(requestSpec)
+        Mockito.`when`(requestSpec.options(anyValue<OpenAiResponsesChatOptions.Builder>())).thenReturn(requestSpec)
         Mockito.`when`(requestSpec.call()).thenReturn(callResponseSpec)
         Mockito.`when`(callResponseSpec.entity(Mockito.eq(NoteDraft::class.java), anyValue())).thenReturn(draft)
 

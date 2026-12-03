@@ -27,7 +27,7 @@ import org.springframework.ai.chat.model.Generation
 import org.springframework.ai.chat.prompt.ChatOptions
 import org.springframework.ai.chat.prompt.Prompt
 import org.springframework.ai.model.tool.ToolCallingChatOptions
-import org.springframework.ai.openai.OpenAiChatOptions
+import org.springframework.ai.openai.responses.OpenAiResponsesChatOptions
 import reactor.core.publisher.Flux
 import reactor.test.StepVerifier
 import java.time.Instant
@@ -45,7 +45,7 @@ class AssistantServiceToolCallingTest {
         override fun call(prompt: Prompt): ChatResponse = error("the assistant streams")
 
         /** The ChatClient builds every request from these, as from the real OpenAI model's options. */
-        override fun getOptions(): ChatOptions = OpenAiChatOptions.builder().build()
+        override fun getOptions(): ChatOptions = OpenAiResponsesChatOptions.builder().build()
 
         override fun stream(prompt: Prompt): Flux<ChatResponse> {
             prompts += prompt
@@ -100,7 +100,7 @@ class AssistantServiceToolCallingTest {
         assertEquals(3, searches)
         // Three searches, one refused call, one call that ends the loop.
         assertEquals(5, endless.prompts.size)
-        Mockito.verify(chatTurnService, Mockito.times(3)).extendLease(turn)
+        Mockito.verify(chatTurnService, Mockito.times(4)).extendLease(turn)
     }
 
     private fun startTurn(): ChatTurn {
@@ -159,7 +159,7 @@ class AssistantServiceToolCallingTest {
         model.prompts.forEach { prompt ->
             val options = prompt.options as ToolCallingChatOptions
             assertEquals(listOf("searchNotes"), options.toolCallbacks?.map { it.toolDefinition.name() })
-            assertEquals(chatId.toString(), (prompt.options as OpenAiChatOptions).promptCacheKey)
+            assertEquals(chatId.toString(), (prompt.options as OpenAiResponsesChatOptions).promptCacheKey)
         }
         val saved = captorFor<String>(String::class.java)
         Mockito.verify(chatTurnService).finishGenerationAttempt(

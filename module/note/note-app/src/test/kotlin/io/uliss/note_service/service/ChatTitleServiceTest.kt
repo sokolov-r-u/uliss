@@ -7,7 +7,7 @@ import org.junit.jupiter.api.extension.ExtendWith
 import org.mockito.ArgumentCaptor
 import org.mockito.Mockito
 import org.springframework.ai.chat.client.ChatClient
-import org.springframework.ai.openai.OpenAiChatOptions
+import org.springframework.ai.openai.responses.OpenAiResponsesChatOptions
 import org.springframework.boot.test.system.CapturedOutput
 import org.springframework.boot.test.system.OutputCaptureExtension
 import org.springframework.transaction.support.TransactionSynchronizationManager
@@ -46,7 +46,7 @@ class ChatTitleServiceTest {
         assertEquals("Drop D tuning", title)
         Mockito.verify(requestSpec).system(ChatTitlePrompts.SYSTEM_PROMPT)
         Mockito.verify(requestSpec).user("Tune to drop D?")
-        val options = ArgumentCaptor.forClass(OpenAiChatOptions.Builder::class.java)
+        val options = ArgumentCaptor.forClass(OpenAiResponsesChatOptions.Builder::class.java)
         Mockito.verify(requestSpec).options(options.capture())
         val built = options.value.build()
         assertEquals("low", built.reasoningEffort)
@@ -178,7 +178,7 @@ class ChatTitleServiceTest {
         Mockito.`when`(chatClient.prompt()).thenReturn(requestSpec)
         Mockito.`when`(requestSpec.system(anyValue<String>())).thenReturn(requestSpec)
         Mockito.`when`(requestSpec.user(anyValue<String>())).thenReturn(requestSpec)
-        Mockito.`when`(requestSpec.options(anyValue<OpenAiChatOptions.Builder>())).thenReturn(requestSpec)
+        Mockito.`when`(requestSpec.options(anyValue<OpenAiResponsesChatOptions.Builder>())).thenReturn(requestSpec)
         Mockito.`when`(requestSpec.call()).thenReturn(callResponseSpec)
         Mockito.`when`(callResponseSpec.content()).thenReturn(answer)
     }

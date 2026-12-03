@@ -4,7 +4,7 @@ import io.uliss.logging.logger.AppLogger
 import io.uliss.note_service.dto.internal.NoteAiEditEvent
 import io.uliss.note_service.util.NoteAiEditPrompts
 import org.springframework.ai.chat.client.ChatClient
-import org.springframework.ai.openai.OpenAiChatOptions
+import org.springframework.ai.openai.responses.OpenAiResponsesChatOptions
 import org.springframework.stereotype.Service
 import reactor.core.publisher.Flux
 import java.util.UUID
@@ -29,7 +29,7 @@ class NoteAiEditService(
                 .system(NoteAiEditPrompts.SYSTEM_PROMPT)
                 .user(NoteAiEditPrompts.userPrompt(instruction, content))
                 .options(
-                    OpenAiChatOptions.builder()
+                    OpenAiResponsesChatOptions.builder()
                         .reasoningEffort(properties.reasoningEffort)
                         .verbosity(properties.verbosity)
                 )

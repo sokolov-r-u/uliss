@@ -20,7 +20,7 @@ import io.uliss.note_service.util.SummaryChainStep
 import io.uliss.note_service.util.SummaryRetrievalQuery
 import io.uliss.note_service.util.TitleNormalizer
 import org.springframework.ai.chat.client.ChatClient
-import org.springframework.ai.openai.OpenAiChatOptions
+import org.springframework.ai.openai.responses.OpenAiResponsesChatOptions
 import org.springframework.stereotype.Component
 import tools.jackson.databind.ObjectMapper
 
@@ -82,7 +82,7 @@ class NoteSummaryBranchRequestedHandler(
                 )
             )
             .options(
-                OpenAiChatOptions.builder()
+                OpenAiResponsesChatOptions.builder()
                     .reasoningEffort(properties.reasoningEffort)
                     .verbosity(properties.verbosity)
             )

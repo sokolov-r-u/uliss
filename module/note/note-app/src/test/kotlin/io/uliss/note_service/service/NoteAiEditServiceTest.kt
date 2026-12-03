@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Test
 import org.mockito.ArgumentCaptor
 import org.mockito.Mockito
 import org.springframework.ai.chat.client.ChatClient
-import org.springframework.ai.openai.OpenAiChatOptions
+import org.springframework.ai.openai.responses.OpenAiResponsesChatOptions
 import reactor.core.publisher.Flux
 import reactor.test.StepVerifier
 import java.util.UUID
@@ -37,7 +37,7 @@ class NoteAiEditServiceTest {
         Mockito.`when`(chatClient.prompt()).thenReturn(requestSpec)
         Mockito.`when`(requestSpec.system(Mockito.anyString())).thenReturn(requestSpec)
         Mockito.`when`(requestSpec.user(Mockito.anyString())).thenReturn(requestSpec)
-        Mockito.`when`(requestSpec.options(anyValue<OpenAiChatOptions.Builder>())).thenReturn(requestSpec)
+        Mockito.`when`(requestSpec.options(anyValue<OpenAiResponsesChatOptions.Builder>())).thenReturn(requestSpec)
         Mockito.`when`(requestSpec.stream()).thenReturn(streamSpec)
         Mockito.`when`(streamSpec.content()).thenReturn(tokens)
     }
@@ -65,7 +65,7 @@ class NoteAiEditServiceTest {
         assertEquals(NoteAiEditPrompts.userPrompt("Make it shorter", "Line one\nLine two"), user.value)
         assertTrue(user.value.contains("Make it shorter"))
         assertTrue(user.value.contains("<note>\nLine one\nLine two\n</note>"))
-        val options = ArgumentCaptor.forClass(OpenAiChatOptions.Builder::class.java)
+        val options = ArgumentCaptor.forClass(OpenAiResponsesChatOptions.Builder::class.java)
         Mockito.verify(requestSpec).options(options.capture())
         val built = options.value.build()
         assertEquals("low", built.reasoningEffort)

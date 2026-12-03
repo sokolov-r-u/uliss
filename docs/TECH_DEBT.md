@@ -616,25 +616,14 @@ subscriber.
 
 ## Chat replies through the OpenAI Responses API (`note-service`)
 
-**Status:** waiting for Spring AI 2.1 GA (deferred 2026-10-16; RC1 of Spring AI 2.1 and Spring Boot 4.2 is due
-2026-10-22, GA dates are not announced).
+**Status:** transport migration implemented on 2026-12-03. Spring AI 2.1 selects Responses with
+`spring.ai.openai.chat.api=responses` and uses `spring.ai.openai.responses.*` for text-model settings.
+The note service keeps `searchNotes` in Spring AI's tool loop, provider-native summary schemas,
+and SDK-based leases. See the [migration decision and Chat Completions baseline](../module/note/note-app/DECISIONS.md#2026-12-03--openai-responses-for-text-generation).
 
-Since the notes search tool (`docs/tasks/2026-10-16-chat-notes-search.md`), chat replies send a function tool, and
-OpenAI's `/v1/chat/completions` rejects function tools on gpt-5.6 models unless `reasoning_effort` is `none` (400:
-"Function tools with reasoning_effort are not supported ... use /v1/responses"). Spring AI 2.0's `OpenAiChatModel`
-supports only Chat Completions, so `note.assistant.reasoning-effort` is `none` for now (it was `low`).
-
-Spring AI 2.1 adds `OpenAiResponsesChatModel` (`spring.ai.openai.chat.api=responses`); `ToolCallingAdvisor` still runs
-the tool loop, so `AssistantService` and `NotesSearchTool` stay. It requires Spring Boot 4.2. When both are GA:
-- upgrade Spring Boot (all services) and Spring AI, switch to `chat.api=responses`, and set chat replies back to a
-  reasoning effort (`low`);
-- move the per-call options (`reasoningEffort`, `verbosity`, `promptCacheKey`) to the Responses options in
-  `AssistantService`, `NoteSummaryRequestedHandler`, and `NoteSummaryUpdateRequestedHandler`; check that structured
-  output (`.entity()` with `useProviderStructuredOutput()`) still works for summaries;
-- re-check `ChatTurnExecutionPolicy` and `OutboxLeasePolicy`, which derive leases from `spring.ai.openai.*` timeouts
-  and retries, and the usage log (cached tokens) in `AssistantService`;
-- not chosen: Spring AI 2.1.0-M1 on Spring Boot 4.2 milestones now, or our own `ChatModel` over `openai-java`'s
-  Responses API (throwaway once 2.1 is GA).
+Chat replies still use `note.assistant.reasoning-effort=none` for the evaluation baseline.
+Changing that effort, including testing the former `low` value, is part of the planned
+Responses evaluation and prompt experiments.
 
 ## Guard unsaved note edits against in-app navigation (`web`)
 
@@ -653,6 +642,14 @@ browser that first opened a protected auth-server path (`http://auth.uliss.home:
 saved and returns to it after login, which answers 404 problem+json. A `/` handler on the auth server that redirects to
 `app.frontend-url` (and a friendly 404 page for HTML requests) would close it. Recorded from
 `docs/tasks/2026-10-17-auth-login-glitches.md`.
+
+## Intermittent sign-in failures show the default Tomcat error page (`auth`)
+
+**Status:** reported 2026-12-03. During sign-in, an intermittent failure sometimes leaves the user on a plain white
+Tomcat error page. The failing URL, HTTP status, and cause still need to be identified from a matching request.
+Reproduce the failure, then render the standard Uliss error page for browser requests in the sign-in flow, with a
+clear message and a way back to sign-in. Preserve the HTTP status and log enough context to diagnose the failure
+without recording credentials or OAuth secrets.
 
 ## Edit a selected fragment of a note with the model (`note-service`, `web`)
 

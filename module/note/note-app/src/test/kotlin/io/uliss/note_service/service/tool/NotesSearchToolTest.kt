@@ -102,6 +102,19 @@ class NotesSearchToolTest {
     }
 
     @Test
+    fun `blank and refused searches renew the lease before the next provider round`() {
+        var renewals = 0
+        val tool = tool(keepLease = { renewals++; true }) { _, _, _ -> emptyList() }
+
+        tool.searchNotes("first")
+        tool.searchNotes("   ")
+        tool.searchNotes("past the limit")
+        assertFailsWith<NotesSearchAbortedException> { tool.searchNotes("cannot continue") }
+
+        assertEquals(3, renewals)
+    }
+
+    @Test
     fun `a blank query is rejected without searching`() {
         var searched = false
         val result = tool { _, _, _ -> searched = true; emptyList() }.searchNotes("   ")

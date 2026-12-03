@@ -37,6 +37,8 @@ spring:
     openai:
       api-key: test
       chat:
+        api: responses
+      responses:
         model: gpt-5.6-luna
       embedding:
         model: text-embedding-3-small
