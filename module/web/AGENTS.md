@@ -27,11 +27,11 @@ editing the SPA.
   is downstream of code.
   Screens designed with it are proposals: build them from the real kit components, and add a missing component to the
   design system (with its `.prompt.md` and sync preview) before using it here.
-- The original Claude Design project "Uliss Design System" (`f1d69f89-fcda-4e49-a0b2-d6ed9e9235d6`) holds the `PROT *`
-  prototypes and screen templates for features not yet built. Read the relevant prototype as the design spec
-  (`DesignSync get_file` in Claude Code). If the session has no read access to that prototype, ask the user for an
-  export. Ask the user when the prototype conflicts with the current kit.
-- Web-only changes (screens, routing, layout glue) do not require a design sync; see the design-system `AGENTS.md`.
+- Use the relevant `PROT *` prototype as the design spec for new UI. Follow the
+  [prototype access instructions](../lib/uliss-design-system/README.md#design-sources) for a Codex session without
+  design access. Ask the user when the prototype conflicts with the current kit.
+- Web-only changes (screens, routing, layout glue) do not require a design sync. See the
+  [design-system sync rules](../lib/uliss-design-system/AGENTS.md#design-sync-design-sync).
 - Keep the authenticated application full-bleed and responsive; mockup artboards are not runtime layout constraints.
 - A modal (`Notice`, `Dialog`, drawers over the screen) keeps its size while its state changes: validation errors,
   hints, busy or recording states, enabled/disabled actions. Only opening a different step of a flow may change it.
