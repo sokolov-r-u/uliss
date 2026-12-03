@@ -12,8 +12,9 @@
 
 ## Working modes
 
-- The default mode is described below. Manual mode (no commits, 5-file batches, stop after each step) is in
-  `docs/WORKFLOW_MANUAL.md`; switch to it only when the user says "ручной режим", back on "обычный режим".
+- The default mode is described below. Switch to [manual mode](docs/WORKFLOW_MANUAL.md) only when the user says
+  "ручной режим", and back on "обычный режим". See [Git workflow](docs/WORKFLOW_GIT.md) for the mode comparison,
+  publishing confirmations and client enforcement during the transition.
 
 ## Task lifecycle
 
@@ -58,8 +59,8 @@
 
 - Never commit to `main`. If the current branch is `main` or an already merged task branch, create the task branch
   yourself from `origin/main` (`git switch -c <name> --no-track origin/main`) and say which one you created.
-- A branch you create uses `<PREFIX>-<short-kebab-name>` (e.g. `FE-constellations-tree`), with `codex/` if the
-  Codex environment adds it.
+- A branch you create uses `<PREFIX>-<short-kebab-name>` (e.g. `FE-constellations-tree`), prefixed with `codex/`
+  when working in Codex.
   If the user already chose a task branch, keep its name.
 - Use the main checkout. In Codex, start the task in the local checkout. Use `git switch` for branch changes
   and stop if it would overwrite local edits. Keep unrelated work out of commits and tell the user which branch is active.
@@ -68,8 +69,9 @@
 - Stage explicit paths, never `git add -A`. Task files are gitignored and never committed.
 - Message: `<PREFIX>  - <short imperative summary>` in English, where the prefix is the task type: `DE` defect,
   `FE` feature, `TD` tech debt. Use the actual author information for any requested co-author trailer.
-- At the end of a task, push the task branch and open a PR (`gh pr create`) only after the user confirms each action.
-  Use the available approval mechanism or ask the user directly. Never push `main` or force-push.
+- At the end of a task, ask for confirmation to push the task branch. After the push, obtain a separate confirmation
+  before opening a PR (`gh pr create`). Use the available approval mechanism or ask the user directly. Never push
+  `main` or force-push.
 - Never amend, revert, reset, rebase, tag, merge a PR, or force anything without explicit per-request permission.
   `git pull` and `git merge` are allowed on a task branch (no `--rebase`); on `main` only with `--ff-only`.
 
