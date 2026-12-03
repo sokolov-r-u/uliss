@@ -6,7 +6,6 @@ import org.springframework.ai.model.openai.autoconfigure.OpenAiEmbeddingProperti
 import org.springframework.ai.model.openai.autoconfigure.OpenAiResponsesChatProperties
 import org.springframework.stereotype.Component
 import java.time.Duration
-import kotlin.math.ceil
 
 // openai-java RetryingHttpClient caps both exponential backoff and Retry-After at eight seconds.
 private const val SDK_MAX_RETRY_DELAY_SECONDS = 8L
@@ -27,9 +26,4 @@ class OpenAiCallBudget(
         require(maxRetries >= 0) { "OpenAI max retries must not be negative" }
         return timeout.multipliedBy(maxRetries + 1).plusSeconds(maxRetries * SDK_MAX_RETRY_DELAY_SECONDS)
     }
-}
-
-internal fun Duration.withLeaseSafetyFactor(factor: Double): Duration {
-    require(factor >= 1.0) { "lease safety factor must be at least 1.0" }
-    return Duration.ofMillis(ceil(toMillis() * factor).toLong())
 }

@@ -2,6 +2,7 @@ package io.uliss.note_service.policy
 
 import io.uliss.note_service.outbox.OutboxEventType
 import io.uliss.note_service.outbox.OutboxProperties
+import io.uliss.note_service.util.withLeaseSafetyFactor
 import org.springframework.stereotype.Component
 import java.time.Duration
 

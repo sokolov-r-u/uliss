@@ -1,5 +1,6 @@
 package io.uliss.note_service.policy
 
+import io.uliss.note_service.util.withLeaseSafetyFactor
 import org.springframework.stereotype.Component
 
 @Component
