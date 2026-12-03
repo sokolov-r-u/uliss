@@ -57,7 +57,7 @@ JWKS location; `issuer-uri` (the public URL) is used only to validate `iss`, wit
 
 ## SPA token strategy
 
-The React application talks only to relative service URLs and stores access and refresh tokens in `sessionStorage`.
+The React application talks only to relative service URLs and stores access and refresh tokens in `localStorage`.
 `authFetch` refreshes proactively near expiry and reactively after authentication failure. A failed refresh restarts the
 login redirect.
 

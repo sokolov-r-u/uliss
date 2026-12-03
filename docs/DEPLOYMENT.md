@@ -1,7 +1,7 @@
 # Deployment
 
 How to run the full stack beyond host-based `bootRun`. Cross-cutting agent rules are in
-`../CLAUDE.md`; read those first. The repository rules require explicit permission before starting
+[AGENTS.md](../AGENTS.md); read those first. The repository rules require explicit permission before starting
 applications or infrastructure.
 
 ## Running the full stack locally (Docker Compose, no minikube)
@@ -205,7 +205,7 @@ Manifests and kustomize live under `infra/`, deployed with one command: `kubectl
 - **Ingress** (`k8s/ingress.yaml`) — by host, `auth.uliss.home` → `auth:9000`, `user.uliss.home` →
   `user:8080`, `note.uliss.home` → `note:8081`, and on `uliss.home` **path-routing** (same-origin for
   the SPA): `/user` → `user:8080`, `/note` → `note:8081`, `/` → `web:80`. Each service serves its whole
-  path under its own name (see the path-prefix convention in the root `CLAUDE.md`) — one rule per service
+  path under its own name (see the path-prefix convention in the root `AGENTS.md`) — one rule per service
   instead of one per resource.
 - **`web`** — image built from `module/web/Dockerfile` (multi-stage: node build → `nginx:alpine`). By default it
   serves plain HTTP on `:80` from `module/web/nginx/http/default.conf.template` — TLS belongs to the Ingress here;

@@ -150,8 +150,9 @@ blocking.
 
 ## Design provenance and verification
 
-The visual system originated in an external Claude Design project. Committed design-system tokens, components, and
-adjacent `.prompt.md` usage rules are the available source of truth unless an external reference is explicitly provided.
+Use committed design-system tokens, components and adjacent `.prompt.md` contracts for the existing kit.
+For upcoming features, see the [design sources](../lib/uliss-design-system/README.md#design-sources) for the
+`PROT *` specification and access handoff.
 
 ```bash
 npm run typecheck -w @uliss/web

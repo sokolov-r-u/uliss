@@ -1,5 +1,26 @@
 # design-sync notes — @uliss/design-system
 
+See [design sources](../module/lib/uliss-design-system/README.md#design-sources) for prototype access, and
+[sync rules](../module/lib/uliss-design-system/AGENTS.md#design-sync-design-sync) for updates after merge.
+The original design workspace provides the prototypes. The existing Uliss artifact is the publishing target.
+
+## Preparing the local bundle
+
+Use the local converter scripts from the repository root after installing the converter and its dependencies in
+the ignored `.ds-sync/` directory. Install the workspace dependencies with `npm ci` from the repository root
+as well. The scripts can run from either client. A checkout without that tool setup can hand off the merged
+commit to a session that already has it.
+
+```bash
+bash .design-sync/build-dist.sh
+node .ds-sync/resync.mjs --config .design-sync/config.json --node-modules .design-sync/.cache/nm --out ./ds-bundle
+```
+
+`resync.mjs` runs the bundle build, validation and preview capture. Check `verification.pendingGrade` in
+`ds-bundle/.resync-verdict.json` and inspect the captured contact sheets in `ds-bundle/_screenshots/review/`.
+A successful exit can still leave preview grades pending. Include any outstanding preview checks in the handoff
+and complete them before publication. Omit `--remote` for the artifact workflow.
+
 - The package ships TS source only (no JS dist, no `.d.ts`). `.design-sync/build-dist.sh` (`cfg.buildCmd`) builds a
   publish-like copy under `.design-sync/.cache/nm/@uliss/design-system` (esbuild ESM + tsc declarations + concatenated
   autoprefixed token CSS + fonts). Always run it before the converter and pass `--node-modules .design-sync/.cache/nm`.
@@ -29,13 +50,24 @@
 - `npx playwright install` (run from `.ds-sync`) deletes cached browser builds no installed Playwright pins; after a
   version bump only the new Chromium remains in `~/Library/Caches/ms-playwright`.
 
+## Codex handoff
+
+When Codex lacks the converter setup, a working Chromium for validation, or the authorized Artifact tool, record
+which steps were completed and leave publication pending. Give the user or a session with access the merged
+commit, the components and previews affected, the CSS token and font changes, and any local bundle or
+validation output that exists. A local `ds-bundle/` is preparation. Confirm a sync only after the external
+artifact has been published and checked.
+
 ## Publishing to the Design System artifact (since 2026-11-17)
+
+The user must explicitly request the sync. A session with the authorized Artifact tool and write access to
+the existing Uliss artifact carries out the following steps from the merged source revision.
 
 - The mirror is the artifact https://claude.ai/artifact/FRbUk8RgfNdLPZ3Dr2E1Sy (`74cf0a2d-1535-4a7a-bfaa-5569e498029a`
   is the same artifact). `/design-sync` 2.1.325 targets only claude.ai/design projects (`projectId`); the old project
   answers `get_project` with `moveState: "moved"` and refuses uploads. There is no artifact key in `config.json`.
-- Sync: `build-dist.sh`, then the converter, validate and capture as above (no `--remote`: there is no project anchor),
-  then `node .design-sync/to-artifact.mjs --bundle ./ds-bundle --tokens <tokens.json> --out .design-sync/.cache/artifact`.
+- Prepare and check the local bundle as above, then run
+  `node .design-sync/to-artifact.mjs --bundle ./ds-bundle --tokens <tokens.json> --out .design-sync/.cache/artifact`.
   `<tokens.json>` is the artifact's own `project/tokens.json` (Artifact `read` by path); the adapter compiles
   `tokens.css` from it, because a page in `"editing": "code"` never writes `tokens.css`.
 - `tokens.json` is hand-kept: when `src/tokens` changed, edit the matching entries of the artifact's `tokens.json`
