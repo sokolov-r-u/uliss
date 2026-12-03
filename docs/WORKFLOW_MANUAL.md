@@ -4,7 +4,7 @@ Manual mode is a stricter, step-by-step workflow. It is off by default.
 
 - Enter: the user says "ручной режим". Exit: the user says "обычный режим". It lasts until exited or until the session
   ends; a new session always starts in the default mode.
-- Every rule of the default workflow in the root `CLAUDE.md` still applies unless this file overrides it.
+- Every rule of the default workflow in the root [AGENTS.md](../AGENTS.md) still applies unless this file overrides it.
 
 ## Overrides
 

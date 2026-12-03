@@ -369,8 +369,8 @@ Procedure:
 5. Run `:auth:integrationTest`, `:user:integrationTest`, `:note:integrationTest`.
 6. Reset every database that has the old history applied (local `infra/volumes/postgres/data`, minikube, any
    staging): Flyway validation fails on checksum mismatch otherwise.
-7. Change the migration rule in `module/auth/CLAUDE.md`, `module/note/note-app/CLAUDE.md`, and
-   `module/user/user-app/CLAUDE.md` to "append-only after the first production deploy".
+7. Change the migration rule in `module/auth/AGENTS.md`, `module/note/note-app/AGENTS.md`, and
+   `module/user/user-app/AGENTS.md` to "append-only after the first production deploy".
 
 Schema improvements noticed along the way stay out of the squash so the diff can prove equivalence. Make them
 separately: `(chat_id, created_at, id)` for the `ORDER BY created_at, id` chat-message queries, and CHECK constraints
@@ -571,7 +571,7 @@ email verification in place, answer "check your inbox" in both cases and mail th
 **Status:** not implemented (review item №9, deferred 2026-10-16).
 
 `module/web/nginx/uliss-app.conf` sends no `Content-Security-Policy`, `X-Content-Type-Options`, `Referrer-Policy` or
-`frame-ancestors`, although access and refresh tokens live in `sessionStorage`, where an injected script can read them.
+`frame-ancestors`, although access and refresh tokens live in `localStorage`, where an injected script can read them.
 Development serves the SPA from Vite, so only the `web` container (Compose profile `full`, production) is affected.
 Do it together with the edge reverse proxy (see "Rate limiting and brute-force protection"). Start with
 `Content-Security-Policy-Report-Only`, check fonts, SSE and the auth redirects in a browser, then enforce. Note posters
