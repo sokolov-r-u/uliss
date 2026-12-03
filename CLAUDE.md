@@ -10,4 +10,5 @@
   auth/security changes.
 - The permission rules in `.claude/settings.json` and the scripts in `.claude/hooks/` continue to enforce Git,
   process, environment-file, content and TDD restrictions. Follow a hook's denial. Its test entry point is
-  `.claude/hooks/test/run.sh`. Superpowers remains disabled.
+  `.claude/hooks/test/run.sh`. See [Git workflow](docs/WORKFLOW_GIT.md#client-enforcement-during-the-transition)
+  for coverage and the Codex handoff. Superpowers remains disabled.

@@ -21,26 +21,26 @@ system.
 - Keep component source and prompt documentation adjacent and update both when public behavior changes.
 - Prefer shared tokens over one-off values. Preserve the intentionally square default geometry and explicitly documented
   circular exceptions.
-- The Design System artifact "Uliss" (https://claude.ai/artifact/FRbUk8RgfNdLPZ3Dr2E1Sy) is a generated mirror of this
-  package, never a source of truth for existing components.
-- The original project "Uliss Design System" (`f1d69f89-fcda-4e49-a0b2-d6ed9e9235d6`) is the design workspace: its
-  `PROT *` prototypes specify upcoming features. Read it as a spec when building those features; never sync into it.
+- Use the committed component source, tokens and adjacent `<Component>.prompt.md` for existing components.
+  The [Uliss artifact](https://claude.ai/artifact/FRbUk8RgfNdLPZ3Dr2E1Sy) mirrors that public surface.
+- Read the matching `PROT *` prototype for new UI using the
+  [prototype access instructions](README.md#design-sources). Confirm conflicts between the prototype and the
+  current kit with the user.
 
 ## Design sync (`/design-sync`)
 
-- The `/design-sync` converter builds this package (bundle, `.d.ts`, `.prompt.md`, preview cards) and
-  `.design-sync/to-artifact.mjs` lays it out as the mirror artifact's files; `/design-sync` itself cannot publish to an
-  artifact yet. Publish with the Artifact tool, following `.design-sync/NOTES.md`, only when the user asks for a
-  sync in that request. When that tool is unavailable, record that publication is pending.
 - Re-sync after a merged change to the public surface: components, props, exports, tokens, fonts, or `.prompt.md`
   files. Web-only changes, tests, and internal refactors with no visible or API change do not need a sync.
+- Keep the required sync pending until the user explicitly requests it. Publish only through a session with
+  the authorized Artifact tool and write access to the existing Uliss artifact. If that access is unavailable in
+  Codex, follow the [handoff](../../../.design-sync/NOTES.md#codex-handoff).
 - `.prompt.md` files ship verbatim to the design agent. Keep their examples compiling against the current props.
 - Keep `.design-sync/previews/<Name>.tsx` in step with the API in the same change: add one for a new component,
   delete it for a removed one, and update stories when props or variants change.
 - `.design-sync/preview-kit/Ground.tsx` and `.design-sync/conventions.md` mirror the body and focus rules of
   `module/web/src/app.css`; update them together.
-- Read `.design-sync/NOTES.md` before a sync. Run `.design-sync/build-dist.sh` first and invoke the converter
-  scripts from the repository root using the documented tool setup.
+- Follow the [local bundle preparation](../../../.design-sync/NOTES.md#preparing-the-local-bundle) and
+  [publishing procedure](../../../.design-sync/NOTES.md#publishing-to-the-design-system-artifact-since-2026-11-17).
 
 ## Verification
 

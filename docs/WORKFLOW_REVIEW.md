@@ -8,6 +8,11 @@ scope and agreed verification in the brief.
 Reviewers work read-only. Use a fresh review context with the brief and repository evidence, independent of the
 implementing conversation. The main session verifies findings and makes any fixes.
 
+Use independent read-only subagents in Codex. In Claude Code, use the profiles and review commands in
+[Claude Code compatibility](../CLAUDE.md). The same review steps apply in
+[both working modes](WORKFLOW_GIT.md#working-modes). In manual mode, give reviewers the base commit and the full
+uncommitted diff in scope whenever the user has not yet committed the changes.
+
 ## Builder check before «го»
 
 Read the brief, the root and relevant module `AGENTS.md` files, the module decision logs, and any implementation

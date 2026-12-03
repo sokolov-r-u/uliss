@@ -70,10 +70,19 @@ wins over the translated default. `EmojiPicker` translates only the library's ow
 stay English. Cinzel has no Cyrillic, so under `lang="ru"` the sign-in surface's `--heading-font` falls back to the
 text face; the wordmark stays Cinzel.
 
-The visual system originated in the Claude Design project "Uliss Design System", which still holds the `PROT *`
-prototypes for features not yet built. For existing components, committed source, tokens, and `.prompt.md` files are
-authoritative; the Design System artifact "Uliss" (https://claude.ai/artifact/FRbUk8RgfNdLPZ3Dr2E1Sy) mirrors them and
-is generated from them by the `/design-sync` converter (`.design-sync/`).
+## Design sources
+
+The original Claude Design project "Uliss Design System" (`f1d69f89-fcda-4e49-a0b2-d6ed9e9235d6`) holds the
+`PROT *` prototypes for upcoming features. Read the matching prototype via `DesignSync get_file` in Claude Code.
+If the session has no prototype access, ask the user for an export or a read-only handoff from a session with
+access. Use the named prototype's screens, states and interaction notes to agree the spec before implementing
+the affected UI. Raise conflicts with the current kit with the user. The original workspace is read-only in
+this workflow.
+
+For existing components, use the committed source, tokens and adjacent `<Component>.prompt.md` files.
+The [Uliss artifact](https://claude.ai/artifact/FRbUk8RgfNdLPZ3Dr2E1Sy) mirrors the package. Designs made with it
+are proposals until the feature spec is agreed. See the [sync rules](AGENTS.md#design-sync-design-sync) for
+when the mirror needs updating and the [runbook](../../../.design-sync/NOTES.md) for preparation and publishing.
 
 ## Verification
 

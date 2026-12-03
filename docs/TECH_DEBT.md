@@ -3,6 +3,18 @@
 A list of known tech debt and agreed-upon future work, deliberately deferred — not forgotten, but
 recorded here until implementation.
 
+## Codex workflow guards
+
+**Status:** shared rules and [client enforcement](WORKFLOW_GIT.md#client-enforcement-during-the-transition)
+are documented. Claude Code retains its project permissions and hooks. Equivalent Codex coverage is pending.
+
+In the tooling follow-up, verify which Codex mechanisms cover each supported shell, file-edit and remote Git
+operation. Add and test the missing protections for branch and history operations, explicit staging and commit
+format, separate push and PR confirmation, process and database commands, environment-file access, source/test
+content rules and JVM test-first evidence. Use the existing [Claude hook cases](../.claude/hooks/test/cases/)
+for comparison. Document any rules that still depend on the session or reviewer, including working-mode
+checkpoints and independent review completion.
+
 ## JaCoCo coverage gate
 
 **Status:** reporting exists; enforcement is deferred.
