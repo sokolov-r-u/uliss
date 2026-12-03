@@ -207,9 +207,12 @@ class OpenAiResponsesContractTest {
     @Test
     fun `the SDK retries a transient Responses error with the model's retry setting`() {
         val answer = json.writeValueAsString(response("resp_retry", listOf(outputMessage("Recovered"))))
-        withResponses("application/json", listOf(null, answer), maxRetries = 1) { client, requests ->
+        withResponses(
+            "application/json", listOf(null, answer), maxRetries = 1, modelOverride = "alternate-text-model",
+        ) { client, requests ->
             assertEquals("Recovered", client.prompt().user("Answer after a retry.").call().content())
             assertEquals(listOf("/v1/responses", "/v1/responses"), requests.map { it.path })
+            assertTrue(requests.all { it.body.path("model").asString() == "alternate-text-model" })
         }
     }
 
@@ -234,6 +237,7 @@ class OpenAiResponsesContractTest {
         responses: List<String?>,
         maxRetries: Int = 0,
         timeout: Duration = Duration.ofSeconds(5),
+        modelOverride: String? = null,
         beforeReply: () -> Unit = {},
         test: (ChatClient, LinkedBlockingQueue<Request>) -> Unit,
     ) {
@@ -258,7 +262,8 @@ class OpenAiResponsesContractTest {
         }
         server.start()
         try {
-            contextRunner.withPropertyValues(
+            val runner = modelOverride?.let { contextRunner.withPropertyValues("OPENAI_CHAT_MODEL=$it") } ?: contextRunner
+            runner.withPropertyValues(
                 "spring.ai.openai.responses.base-url=http://127.0.0.1:${server.address.port}/v1",
                 "spring.ai.openai.responses.timeout=$timeout",
                 "spring.ai.openai.responses.max-retries=$maxRetries",
