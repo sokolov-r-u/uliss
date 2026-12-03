@@ -254,3 +254,12 @@ one it replaces. Format: see the repository `AGENTS.md` ("Architecture decisions
   coverage in Codex is a separate migration step. The design prototype and artifact publishing channels stay
   in their current tools.
 - **Source:** task `docs/tasks/2026-12-03-codex-docs-migration.md`.
+
+## 2026-12-03 — Spring Boot 4.2 manages Jackson without overrides
+
+- **Context:** The reviewed Boot 4.1.2 catalog pinned Jackson 3.1.8 and 2.21.8. Boot 4.2.0 manages both versions and
+  manages Kotlin 2.4.21, so the October dependency deferrals are resolved.
+- **Decision:** Remove the Jackson overrides and the hardcoded Boot-version guard from the October 21 decisions.
+  Keep the Kotlin compiler and plugins aligned with the BOM, and match the protobuf and gRPC generators to
+  their managed runtime versions when upgrading Spring Boot.
+- **Source:** Dependabot PR #121, task `docs/tasks/2026-12-03-dependabot-december.md`.

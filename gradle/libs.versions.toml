@@ -1,20 +1,18 @@
 [versions]
+# Keep the Kotlin compiler and plugins aligned with kotlin.version in the Spring Boot BOM.
 kotlin = "2.4.21"
 java = "25"
 java-compile = "25"
 spring-boot = "4.2.0"
 spring-dependency-management = "1.1.7"
-# CVE fixes over the Spring Boot BOM (BOM properties set in io.uliss.kotlin-conventions); drop when Boot manages these or newer
-jackson = "3.1.8"
-jackson2 = "2.21.8"
 fasterxml-uuid-generator = "5.2.0"
 node-gradle = "7.1.0"
 wiremock = "3.13.2"
 jqwik = "1.10.2"
 
 # protoc and the gRPC codegen plugin: keep equal to protobuf-java and grpc-* in the Spring Boot BOM (runtime)
-protobuf = "4.35.1"
-grpc = "1.83.1"
+protobuf = "4.36.2"
+grpc = "1.84.1"
 protobufPlugin = "0.10.1"
 tomcat-annotations = "6.0.53"
 jib = "3.5.4"

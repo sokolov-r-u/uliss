@@ -555,9 +555,9 @@ class NoteControllerTest {
             status { isOk() }
             content {
                 contentTypeCompatibleWith(MediaType.TEXT_EVENT_STREAM)
-                string(Matchers.containsString("event:append\ndata:{\"text\":\"line\\n  indented\"}\n\n"))
-                string(Matchers.containsString("event:append\ndata:{\"text\":\" end\"}\n\n"))
-                string(Matchers.endsWith("event:done\ndata:\n\n"))
+                string(Matchers.containsString("event:append\ndata: {\"text\":\"line\\n  indented\"}\n\n"))
+                string(Matchers.containsString("event:append\ndata: {\"text\":\" end\"}\n\n"))
+                string(Matchers.endsWith("event:done\ndata: \n\n"))
             }
         }
     }
@@ -572,7 +572,7 @@ class NoteControllerTest {
         aiEdit(userId, noteId, """{"instruction":"Fix","content":"body"}""").asyncDispatch().andExpect {
             status { isOk() }
             content {
-                string(Matchers.endsWith("event:error\ndata:FAILED\n\n"))
+                string(Matchers.endsWith("event:error\ndata: FAILED\n\n"))
                 string(Matchers.not(Matchers.containsString("event:done")))
             }
         }

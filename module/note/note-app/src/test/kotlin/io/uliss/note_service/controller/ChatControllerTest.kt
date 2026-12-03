@@ -338,7 +338,7 @@ class ChatControllerTest {
                 string(
                     Matchers.startsWith(
                         // the opening heartbeat sends the response headers before the model's first event
-                        ":keepalive\n\nevent:activity\ndata:SEARCHING_NOTES\n\nevent:activity\ndata:THINKING\n\n" +
+                        ":keepalive\n\nevent:activity\ndata: SEARCHING_NOTES\n\nevent:activity\ndata: THINKING\n\n" +
                             "event:append\n",
                     ),
                 )
@@ -373,8 +373,8 @@ class ChatControllerTest {
         }.asyncDispatch().andExpect {
             status { isOk() }
             content {
-                string(Matchers.containsString("event:append\ndata:{\"text\":\" world\"}\n\n"))
-                string(Matchers.containsString("event:append\ndata:{\"text\":\"line\\n  indented\"}\n\n"))
+                string(Matchers.containsString("event:append\ndata: {\"text\":\" world\"}\n\n"))
+                string(Matchers.containsString("event:append\ndata: {\"text\":\"line\\n  indented\"}\n\n"))
                 string(Matchers.containsString("event:done"))
             }
         }
@@ -406,7 +406,7 @@ class ChatControllerTest {
         }.asyncDispatch().andExpect {
             status { isOk() }
             content {
-                string(Matchers.containsString("event:done\ndata:\n\nevent:title\ndata:{\"title\":\"Say \\\"hi\\\"\"}\n\n"))
+                string(Matchers.containsString("event:done\ndata: \n\nevent:title\ndata: {\"title\":\"Say \\\"hi\\\"\"}\n\n"))
             }
         }
     }

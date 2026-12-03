@@ -69,9 +69,9 @@ class NoteAiEditIntegrationTest : NoteIntegrationTest() {
             status { isOk() }
             content {
                 contentTypeCompatibleWith(MediaType.TEXT_EVENT_STREAM)
-                string(Matchers.containsString("event:append\ndata:{\"text\":\"## Fixed\"}\n\n"))
-                string(Matchers.containsString("event:append\ndata:{\"text\":\"\\n\\nbody\"}\n\n"))
-                string(Matchers.endsWith("event:done\ndata:\n\n"))
+                string(Matchers.containsString("event:append\ndata: {\"text\":\"## Fixed\"}\n\n"))
+                string(Matchers.containsString("event:append\ndata: {\"text\":\"\\n\\nbody\"}\n\n"))
+                string(Matchers.endsWith("event:done\ndata: \n\n"))
             }
         }
 
