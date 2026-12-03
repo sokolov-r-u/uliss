@@ -31,6 +31,35 @@ not passed, so the model detects it.
 untruncated through Spring AI's `SimpleLoggerAdvisor`, a default advisor of the shared `ChatClient`; streamed replies
 are logged once, aggregated.
 
+## Prompt evaluation
+
+Only the user runs the live evaluation manually. The task reads `OPENAI_API_KEY` from the environment, falling back
+to the `OPENAI_API_KEY` assignment in the repository's `infra/.env`. The same configured chat model generates and
+judges the outputs in separate requests, with independent judge settings. Fixtures are synthetic. The task requires
+no note service, Postgres, or Docker. Live evaluation is blocked in CI and kept outside regular build and test tasks.
+
+```bash
+./gradlew :note:promptEval
+```
+
+The default run compares the Chat Completions control with Responses, evaluating the initial chat and new-summary
+corpus twice per variant. The Chat Completions contract is based on `40af25c`. The variants for a later prompt or
+settings change can use the same Responses endpoint on their respective base and candidate revisions. Run this
+command from each revision and use the explicit comparison shown below. Set `PROMPT_EVAL_DIR` to the same absolute
+directory if the revisions are checked out in different directories.
+
+```bash
+./gradlew :note:promptEval --args='responses'
+./gradlew :note:promptEvalHistory --args='compare BASE_RUN CANDIDATE_RUN'
+./gradlew :note:promptEvalHistory --args='link-pr CANDIDATE_RUN https://github.com/sokolov-r-u/uliss/pull/NUMBER'
+```
+
+Use the run IDs printed by the task. The local index is `.local/prompt-eval/index.md`. Each run preserves a Markdown
+report, CSV grades and JSON details with its source revision, settings, replies, evidence, and available timings and
+tokens. The report compares with the latest compatible run in the same series. Explicit comparison and PR linking
+read saved results. A change to the model also changes the judge, so review those reports separately. Run the
+normal `test`, `integrationTest`, and `build` tasks without a model key.
+
 ## Chat and summary APIs
 
 `ChatController` exposes atomic initial-chat streaming, chat listing, message history, idempotent

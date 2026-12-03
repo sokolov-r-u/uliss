@@ -5,12 +5,32 @@ import io.uliss.note_service.dto.internal.NotePlaceDescription
 import io.uliss.note_service.dto.internal.ChatContextNote
 import io.uliss.note_service.dto.internal.UserBackground
 import io.uliss.note_service.model.ChatMessageEntity
+import io.uliss.note_service.model.ChatMessageRole
 import io.uliss.note_service.model.NoteEntity
 import io.uliss.note_service.repository.RetrievedChunk
+import org.springframework.ai.chat.messages.AssistantMessage
+import org.springframework.ai.chat.messages.Message
+import org.springframework.ai.chat.messages.SystemMessage
+import org.springframework.ai.chat.messages.UserMessage
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 
 object ChatPrompts {
+    fun replyMessages(
+        background: UserBackground?,
+        notes: List<ChatContextNote>?,
+        history: List<ChatMessageEntity>,
+    ): List<Message> = buildList {
+        background?.let { add(SystemMessage(userBackgroundMessage(it))) }
+        notes?.let { add(SystemMessage(chatNotesMessage(it))) }
+        history.filterNot(ChatMessageEntity::isEmptyAssistantReply).forEach { message ->
+            add(when (message.role) {
+                ChatMessageRole.USER -> UserMessage(message.content)
+                ChatMessageRole.ASSISTANT -> AssistantMessage(message.content)
+            })
+        }
+    }
+
     val CHAT_SYSTEM_PROMPT: String = """
         You are a thinking partner integrated into the Uliss notes application. The user leads the conversation and
         chooses the topics; your job is to move their thinking forward, not to mirror it back. Stay on their topic

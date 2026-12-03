@@ -6,6 +6,22 @@ plugins {
 
 version = "0.0.1"
 
+val promptEval = sourceSets.create("promptEval") {
+    compileClasspath += sourceSets.main.get().output
+    runtimeClasspath += sourceSets.main.get().output
+}
+configurations[promptEval.implementationConfigurationName].extendsFrom(configurations.implementation.get())
+configurations[promptEval.runtimeOnlyConfigurationName].extendsFrom(configurations.runtimeOnly.get())
+
+val promptEvalTest = sourceSets.create("promptEvalTest") {
+    compileClasspath += sourceSets.main.get().output + promptEval.output
+    runtimeClasspath += sourceSets.main.get().output + promptEval.output
+}
+configurations[promptEvalTest.implementationConfigurationName]
+    .extendsFrom(configurations[promptEval.implementationConfigurationName])
+configurations[promptEvalTest.runtimeOnlyConfigurationName]
+    .extendsFrom(configurations[promptEval.runtimeOnlyConfigurationName])
+
 dependencies {
     implementation(project(":security"))
     implementation(project(":database"))
@@ -37,6 +53,37 @@ dependencies {
     testImplementation("org.springframework.security:spring-security-test")
     testImplementation("org.jetbrains.kotlin:kotlin-test-junit5")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+    add(promptEvalTest.implementationConfigurationName, "org.jetbrains.kotlin:kotlin-test-junit5")
+    add(promptEvalTest.runtimeOnlyConfigurationName, "org.junit.platform:junit-platform-launcher")
+}
+
+tasks.register<JavaExec>("promptEval") {
+    description = "Run the live standalone note prompt evaluation manually."
+    group = "verification"
+    classpath = promptEval.runtimeClasspath
+    mainClass = "io.uliss.note_service.eval.PromptEvalKt"
+    workingDir = rootProject.projectDir
+}
+
+tasks.register<JavaExec>("promptEvalHistory") {
+    description = "Compare saved prompt evaluation runs or link a pull request locally."
+    group = "verification"
+    classpath = promptEval.runtimeClasspath
+    mainClass = "io.uliss.note_service.eval.PromptEvalKt"
+    systemProperty("uliss.promptEval.historyOnly", "true")
+    workingDir = rootProject.projectDir
+}
+
+tasks.named<ProcessResources>(promptEval.processResourcesTaskName) {
+    from("src/main/resources/application.yaml") { rename { "note-prompt-eval-application.yaml" } }
+}
+
+tasks.register<Test>("promptEvalTest") {
+    description = "Verify the standalone prompt-evaluation harness with local stubs."
+    group = "verification"
+    testClassesDirs = promptEvalTest.output.classesDirs
+    classpath = promptEvalTest.runtimeClasspath
+    useJUnitPlatform()
 }
 
 // SCHEMA.md: NoteSchemaSnapshotIntegrationTest compares it, updateSchemaSnapshot rewrites it

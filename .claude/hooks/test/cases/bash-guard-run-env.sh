@@ -7,6 +7,12 @@ file_call() {
 
 # Launching applications asks the user first
 expect ask bash-guard.sh "$(bash_call "./gradlew :note:bootRun")" "bootRun"
+expect block bash-guard.sh "$(bash_call "./gradlew :note:promptEval")" "manual prompt eval"
+expect block bash-guard.sh "$(bash_call "./gradlew -p module/note/note-app promptEval --args=responses")" "manual Responses eval"
+expect block bash-guard.sh "$(bash_call "'./gradlew' ':note:promptEval'")" "quoted manual eval"
+expect block bash-guard.sh "$(bash_call "bash ./gradlew :note:pE")" "abbreviated manual eval"
+expect allow bash-guard.sh "$(bash_call "./gradlew :note:compilePromptEvalKotlin")" "compile eval without execution"
+expect allow bash-guard.sh "$(bash_call "./gradlew :note:promptEvalHistory --args='compare old new'")" "compare saved eval results"
 expect ask bash-guard.sh "$(bash_call "java -jar module/auth/build/libs/auth.jar")" "java -jar"
 expect ask bash-guard.sh "$(bash_call "docker compose -f infra/docker-compose.yml --profile full up -d")" "docker compose up"
 expect ask bash-guard.sh "$(bash_call "docker-compose up")" "docker-compose up"
