@@ -688,6 +688,14 @@ Canvas and the layout to a Web Worker when real skies get there. Positions are n
 sky can open a little differently after its notes change; cache the last positions per device (next to the sky
 settings) if users miss their bearings.
 
+## Emoji dataset upgrade and favorite keys (`web`, `design-system`)
+
+**Status:** deferred 2026-12-03 in Dependabot PR #121. `emoji-picker-element-data` 1.9.0 dropped the emoji
+presentation selector (U+FE0F) from headphones, books, clapper board, performing arts, and laptop. IndexedDB
+favorites use exact Unicode keys, so a fresh picker with those stored starter keys shows 15 of 20 entries.
+Keep 1.8.0 until the upgrade preserves starter favorites and handles legacy keys for returning users. Verify both
+new and existing browser profiles, including selection and dismissal inside the summary dialog.
+
 ## Debounced reindex: failure race and large fan-out
 
 - `OutboxService.recordFailure` checks for a newer `PENDING` event with the same `dedup_key` without a lock. A
