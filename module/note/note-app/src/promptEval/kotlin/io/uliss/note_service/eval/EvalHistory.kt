@@ -1,12 +1,14 @@
 package io.uliss.note_service.eval
 
-import tools.jackson.databind.json.JsonMapper
+import io.uliss.note_service.eval.dto.EvalResult
+import io.uliss.note_service.eval.dto.EvalRun
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 import java.time.Instant
 import kotlin.io.path.exists
 import kotlin.io.path.name
+import tools.jackson.databind.json.JsonMapper
 
 class EvalHistory(private val root: Path, private val json: JsonMapper) {
     fun start(run: EvalRun) {

@@ -1,8 +1,14 @@
 package io.uliss.note_service.eval
 
-import tools.jackson.databind.json.JsonMapper
+import io.uliss.note_service.eval.dto.Assessment
+import io.uliss.note_service.eval.dto.EvalAnswer
+import io.uliss.note_service.eval.dto.EvalGrade
+import io.uliss.note_service.eval.dto.EvalScenario
+import io.uliss.note_service.eval.dto.ScenarioKind
+import io.uliss.note_service.eval.util.fingerprint
 import io.uliss.note_service.util.ChatPrompts
 import org.springframework.ai.openai.responses.OpenAiResponsesChatOptions
+import tools.jackson.databind.json.JsonMapper
 
 class EvalJudge(
     private val clients: EvalClients,
@@ -35,8 +41,6 @@ class EvalJudge(
         check(grades.all { it.score in 0..2 && it.evidence.isNotBlank() })
         return grades
     }
-
-    data class Assessment(val grades: List<EvalGrade>)
 
     companion object {
         private const val judgeEffort = "medium"

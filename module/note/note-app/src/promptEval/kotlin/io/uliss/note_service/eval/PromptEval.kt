@@ -2,18 +2,25 @@ package io.uliss.note_service.eval
 
 import io.uliss.note_service.dto.internal.NoteBodyDraft
 import io.uliss.note_service.dto.internal.NoteDraft
+import io.uliss.note_service.eval.config.EvalApi
+import io.uliss.note_service.eval.dto.EvalCorpus
+import io.uliss.note_service.eval.dto.EvalResult
+import io.uliss.note_service.eval.dto.EvalRun
+import io.uliss.note_service.eval.dto.EvalScenario
+import io.uliss.note_service.eval.dto.EvalVariant
+import io.uliss.note_service.eval.util.fingerprint
 import io.uliss.note_service.util.ChatPrompts
+import java.net.URI
+import java.nio.file.Files
+import java.nio.file.Path
+import java.time.Instant
+import java.util.UUID
 import org.springframework.ai.converter.BeanOutputConverter
 import org.springframework.boot.env.YamlPropertySourceLoader
 import org.springframework.core.env.StandardEnvironment
 import org.springframework.core.io.ClassPathResource
 import tools.jackson.databind.json.JsonMapper
 import tools.jackson.module.kotlin.KotlinModule
-import java.net.URI
-import java.nio.file.Files
-import java.nio.file.Path
-import java.time.Instant
-import java.util.UUID
 
 private const val REPEATS = 2
 private const val PRE_RESPONSES = "40af25cce5a2e806d1fb5af325800929590074cb"

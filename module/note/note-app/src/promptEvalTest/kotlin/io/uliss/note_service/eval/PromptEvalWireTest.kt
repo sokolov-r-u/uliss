@@ -1,15 +1,23 @@
 package io.uliss.note_service.eval
 
 import com.sun.net.httpserver.HttpServer
+import io.uliss.note_service.eval.config.EvalApi
+import io.uliss.note_service.eval.dto.EvalAnswer
+import io.uliss.note_service.eval.dto.EvalGrade
+import io.uliss.note_service.eval.dto.EvalScenario
+import io.uliss.note_service.eval.dto.EvalVariant
+import io.uliss.note_service.eval.dto.FixtureMessage
+import io.uliss.note_service.eval.dto.RecordedMessage
+import io.uliss.note_service.eval.dto.ScenarioKind
 import io.uliss.note_service.model.ChatMessageRole
 import io.uliss.note_service.util.ChatPrompts
-import org.junit.jupiter.api.Test
-import tools.jackson.databind.JsonNode
-import tools.jackson.databind.json.JsonMapper
 import java.net.InetSocketAddress
 import java.util.concurrent.LinkedBlockingQueue
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import org.junit.jupiter.api.Test
+import tools.jackson.databind.JsonNode
+import tools.jackson.databind.json.JsonMapper
 
 class PromptEvalWireTest {
     private val json = JsonMapper.builder().build()

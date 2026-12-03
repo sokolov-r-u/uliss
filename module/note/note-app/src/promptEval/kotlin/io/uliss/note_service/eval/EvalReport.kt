@@ -1,5 +1,9 @@
 package io.uliss.note_service.eval
 
+import io.uliss.note_service.eval.dto.EvalResult
+import io.uliss.note_service.eval.dto.EvalRun
+import io.uliss.note_service.eval.dto.EvalVariant
+import io.uliss.note_service.eval.dto.ScenarioKind
 import java.util.Locale
 
 object EvalReport {

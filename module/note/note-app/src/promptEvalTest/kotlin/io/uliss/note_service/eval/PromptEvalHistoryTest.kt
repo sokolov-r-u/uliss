@@ -1,14 +1,20 @@
 package io.uliss.note_service.eval
 
-import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.io.TempDir
-import tools.jackson.databind.json.JsonMapper
-import tools.jackson.module.kotlin.KotlinModule
+import io.uliss.note_service.eval.config.EvalApi
+import io.uliss.note_service.eval.dto.EvalGrade
+import io.uliss.note_service.eval.dto.EvalResult
+import io.uliss.note_service.eval.dto.EvalRun
+import io.uliss.note_service.eval.dto.EvalVariant
+import io.uliss.note_service.eval.dto.ScenarioKind
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import tools.jackson.databind.json.JsonMapper
+import tools.jackson.module.kotlin.KotlinModule
 
 class PromptEvalHistoryTest {
     @TempDir

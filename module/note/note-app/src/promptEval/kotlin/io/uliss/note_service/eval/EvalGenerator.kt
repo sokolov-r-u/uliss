@@ -4,12 +4,21 @@ import io.uliss.note_service.dto.internal.ChatSummaryContext
 import io.uliss.note_service.dto.internal.NoteBodyDraft
 import io.uliss.note_service.dto.internal.NoteDraft
 import io.uliss.note_service.dto.internal.NotePlaceDescription
+import io.uliss.note_service.eval.dto.EvalAnswer
+import io.uliss.note_service.eval.dto.EvalScenario
+import io.uliss.note_service.eval.dto.EvalUsage
+import io.uliss.note_service.eval.dto.EvalVariant
+import io.uliss.note_service.eval.dto.FixtureMessage
+import io.uliss.note_service.eval.dto.RecordedMessage
+import io.uliss.note_service.eval.dto.ScenarioKind
 import io.uliss.note_service.model.ChatMessageRole
 import io.uliss.note_service.service.tool.NotesSearchProperties
 import io.uliss.note_service.service.tool.NotesSearchTool
 import io.uliss.note_service.util.ChatHistoryWindow
 import io.uliss.note_service.util.ChatPrompts
 import io.uliss.note_service.util.TitleNormalizer
+import java.time.Duration
+import java.util.UUID
 import org.springframework.ai.chat.client.ChatClient
 import org.springframework.ai.chat.messages.Message
 import org.springframework.ai.chat.model.ToolContext
@@ -17,10 +26,8 @@ import org.springframework.ai.converter.BeanOutputConverter
 import org.springframework.ai.converter.StructuredOutputConverter
 import org.springframework.ai.support.ToolCallbacks
 import org.springframework.ai.tool.ToolCallback
-import tools.jackson.databind.json.JsonMapper
 import tools.jackson.databind.JsonNode
-import java.time.Duration
-import java.util.UUID
+import tools.jackson.databind.json.JsonMapper
 
 class EvalGenerator(
     private val clients: EvalClients,
