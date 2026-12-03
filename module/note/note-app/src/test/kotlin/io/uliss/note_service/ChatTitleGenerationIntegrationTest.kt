@@ -67,7 +67,7 @@ class ChatTitleGenerationIntegrationTest : NoteIntegrationTest() {
 
         val body = response.contentAsString
         assertTrue(body.contains("event:done"))
-        assertTrue(body.contains("event:title\ndata:{\"title\":\"Drop D tuning\"}\n\n"))
+        assertTrue(body.contains("event:title\ndata: {\"title\":\"Drop D tuning\"}\n\n"))
         val chat = chatRepository.findById(UUID.fromString(response.getHeader("Chat-Id"))).orElseThrow()
         assertEquals("Drop D tuning", chat.title)
         assertEquals(ChatTitleSource.GENERATED, chat.titleSource)

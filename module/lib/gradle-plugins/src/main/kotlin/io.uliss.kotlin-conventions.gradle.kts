@@ -32,15 +32,6 @@ repositories {
     mavenCentral()
 }
 
-// CVE fixes over the BOM's versions; project properties, because in the apps the Spring Boot plugin re-imports the BOM
-// without mavenBom's bomProperty overrides. Drop when Boot manages these versions or newer (docs/TECH_DEBT.md).
-// Kotlin in the catalog equals the BOM's kotlin.version and moves only with Boot (docs/DECISIONS.md).
-check(springBootVersion == "4.1.2") {
-    "Spring Boot changed: review the Jackson overrides (docs/TECH_DEBT.md) and set kotlin to the BOM's kotlin.version"
-}
-extra["jackson-bom.version"] = libs.findVersion("jackson").get().requiredVersion
-extra["jackson-2-bom.version"] = libs.findVersion("jackson2").get().requiredVersion
-
 dependencyManagement {
     imports {
         mavenBom("org.springframework.boot:spring-boot-dependencies:$springBootVersion")
@@ -58,11 +49,7 @@ tasks.withType<JavaCompile>().configureEach {
 tasks.withType<KotlinCompile>().configureEach {
     compilerOptions {
         jvmTarget = JvmTarget.fromTarget(javaCompileVersion.toString())
-        freeCompilerArgs.addAll(
-            "-Xjsr305=strict",
-            "-Xannotation-default-target=param-property",
-            "-Xmulti-dollar-interpolation",
-        )
+        freeCompilerArgs.add("-Xjsr305=strict")
     }
 }
 

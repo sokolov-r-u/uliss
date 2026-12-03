@@ -688,26 +688,13 @@ Canvas and the layout to a Web Worker when real skies get there. Positions are n
 sky can open a little differently after its notes change; cache the last positions per device (next to the sky
 settings) if users miss their bearings.
 
-## Deferred dependency migrations
+## Emoji dataset upgrade and favorite keys (`web`, `design-system`)
 
-**Status:** deferred 2026-10-21 from the first grouped Dependabot PR; all but Kotlin done in
-`docs/tasks/2026-10-21-dependency-majors.md`. Not ignored in `.github/dependabot.yml`: the monthly review reverts it
-in the bot branch.
-
-- **Kotlin 2.3 → 2.4, together with Spring Boot 4.2.** Kotlin follows the BOM's `kotlin.version` (`docs/DECISIONS.md`).
-  The 2.4 attempt failed every `compileKotlin` with `getPluginClasspaths() is null`, likely because
-  `io.spring.dependency-management` forces the BOM's 2.3.21 onto the Build Tools API classpath (not verified). Move
-  Kotlin when a stable Boot manages 2.4 (4.2.0-M2 has 2.4.20; Boot 4.1.2 still manages 2.3.21, 2026-11-01). Task `docs/tasks/2026-10-21-kotlin-2-4.md`.
-
-## Jackson pinned over the Spring Boot BOM (`gradle-plugins`)
-
-**Status:** added 2026-10-21. Boot 4.1.1 brought Tomcat 11.0.24 (CRITICAL CVE-2026-65182), Jackson 3.1.5 and Jackson 2
-2.21.5 (HIGH), which failed `scan-images`. Boot 4.1.2 manages Tomcat 11.0.27, so its override was dropped
-(2026-11-01); its Jackson 3.1.7 and 2.21.7 are still below ours. `io.uliss.kotlin-conventions` overrides the BOM
-properties `jackson-bom.version` and `jackson-2-bom.version` from `jackson`, `jackson2` in `gradle/libs.versions.toml`.
-Remove both properties and catalog entries with the Boot upgrade that ships these versions or newer; otherwise they
-hold back the BOM's later patches. A `check` on the Boot version in the plugin fails the build on any Boot change until
-then. Tasks `docs/tasks/2026-10-21-image-security-fixes.md`, `docs/tasks/2026-11-01-dependabot-november.md`.
+**Status:** deferred 2026-12-03 in Dependabot PR #121. `emoji-picker-element-data` 1.9.0 dropped the emoji
+presentation selector (U+FE0F) from headphones, books, clapper board, performing arts, and laptop. IndexedDB
+favorites use exact Unicode keys, so a fresh picker with those stored starter keys shows 15 of 20 entries.
+Keep 1.8.0 until the upgrade preserves starter favorites and handles legacy keys for returning users. Verify both
+new and existing browser profiles, including selection and dismissal inside the summary dialog.
 
 ## Debounced reindex: failure race and large fan-out
 

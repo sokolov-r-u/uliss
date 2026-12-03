@@ -14,7 +14,6 @@ import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.security.core.userdetails.UsernameNotFoundException
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
-import kotlin.test.assertFalse
 
 @Tag("integration")
 @SpringBootTest
@@ -51,10 +50,9 @@ class UserServiceTest @Autowired constructor(
         // longer than the column: a data error, not a taken email
         val tooLong = "a".repeat(250) + "@example.com"
 
-        val ex = assertFailsWith<DataIntegrityViolationException> {
+        assertFailsWith<DataIntegrityViolationException> {
             userService.register(RegisterUserRequest(email = tooLong, password = "Passw0rd!"))
         }
-        assertFalse(ex is EmailAlreadyExistsException)
     }
 
     @Test

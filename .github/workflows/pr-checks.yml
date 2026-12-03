@@ -92,7 +92,7 @@ jobs:
     runs-on: ubuntu-latest
     container:
       # equal to @playwright/test in module/web/package.json (scripts/playwright-docker.sh reads it there); checked below
-      image: mcr.microsoft.com/playwright:v1.64.1-noble
+      image: mcr.microsoft.com/playwright:v1.65.1-noble
       options: --ipc=host
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

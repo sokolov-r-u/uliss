@@ -28,8 +28,7 @@ Shared configuration is factored out into the included build `module/lib/gradle-
 duplicated across modules):
 
 - `io.uliss.kotlin-conventions` — base Kotlin/Spring module (library): toolchain,
-  `group = io.uliss`, Spring BOM via dependency-management, compiler flags
-  (`-Xjsr305=strict`, strict null-safety, `-Xmulti-dollar-interpolation`), JUnit Platform,
+  `group = io.uliss`, Spring BOM via dependency-management, strict JSR-305 nullability (`-Xjsr305=strict`), JUnit Platform,
   the `integrationTest` task, JaCoCo coverage report (`test` only).
 - `io.uliss.spring-boot-app` — inherits `kotlin-conventions` + applies the plugin
   `org.springframework.boot`. For executable applications (`auth`, `user-service`, `note-service`).
