@@ -237,6 +237,17 @@ for my $source (@sources) {
       elsif ($w[0] eq "xargs") { shift @w; while (@w && $w[0] =~ /^-/) { my $o = shift @w; shift @w if $o =~ /^-[IEdLnPs]$/ } }
       else { last }
     }
+    my @gradle = @w;
+    if (@gradle > 1 && dequote($gradle[0]) =~ m{(?:^|/)(?:ba|z|da)?sh$}) { shift @gradle }
+    if (@gradle && dequote($gradle[0]) =~ m{(?:^|/)gradle(?:w)?$}) {
+      for my $arg (@gradle[1 .. $#gradle]) {
+        my $task = dequote($arg);
+        next unless $task =~ /(?:^|:)([a-z][A-Za-z]*)$/;
+        my $name = $1;
+        decide('block', "Only the user may run the standalone prompt evaluation manually (note-app/AGENTS.md).")
+          if index('promptEval', $name) == 0 || $name =~ /^p(?:r(?:o(?:m(?:p(?:t)?)?)?)?)?E(?:v(?:a(?:l)?)?)?$/;
+      }
+    }
     next unless @w && dequote($w[0]) =~ m{(?:^|/)\\?git$};
     shift @w;
     my ($dir, @config) = ($cwd);

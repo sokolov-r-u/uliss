@@ -33,9 +33,10 @@ are logged once, aggregated.
 
 ## Prompt evaluation
 
-Run the standalone eval with an approved OpenAI API key in `OPENAI_API_KEY` and the agreed judge model ID in
-`PROMPT_EVAL_JUDGE_MODEL`. Use one fixed judge model for a comparison, preferably a model snapshot. Fixtures are
-synthetic. The task calls the provider and has no dependency on the note service, Postgres, or Docker.
+Only the user runs the live evaluation manually. The task reads `OPENAI_API_KEY` from the environment, falling back
+to the `OPENAI_API_KEY` assignment in the repository's `infra/.env`. The same configured chat model generates and
+judges the outputs in separate requests, with independent judge settings. Fixtures are synthetic. The task requires
+no note service, Postgres, or Docker. Live evaluation is blocked in CI and kept outside regular build and test tasks.
 
 ```bash
 ./gradlew :note:promptEval
@@ -49,14 +50,15 @@ directory if the revisions are checked out in different directories.
 
 ```bash
 ./gradlew :note:promptEval --args='responses'
-./gradlew :note:promptEval --args='compare BASE_RUN CANDIDATE_RUN'
-./gradlew :note:promptEval --args='link-pr CANDIDATE_RUN https://github.com/sokolov-r-u/uliss/pull/NUMBER'
+./gradlew :note:promptEvalHistory --args='compare BASE_RUN CANDIDATE_RUN'
+./gradlew :note:promptEvalHistory --args='link-pr CANDIDATE_RUN https://github.com/sokolov-r-u/uliss/pull/NUMBER'
 ```
 
 Use the run IDs printed by the task. The local index is `.local/prompt-eval/index.md`. Each run preserves a Markdown
 report, CSV grades and JSON details with its source revision, settings, replies, evidence, and available timings and
 tokens. The report compares with the latest compatible run in the same series. Explicit comparison and PR linking
-read saved results. Run the normal `test`, `integrationTest`, and `build` tasks without a model key.
+read saved results. A change to the model also changes the judge, so review those reports separately. Run the
+normal `test`, `integrationTest`, and `build` tasks without a model key.
 
 ## Chat and summary APIs
 

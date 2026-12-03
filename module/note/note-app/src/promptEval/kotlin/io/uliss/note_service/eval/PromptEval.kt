@@ -10,6 +10,7 @@ import org.springframework.core.io.ClassPathResource
 import tools.jackson.databind.json.JsonMapper
 import tools.jackson.module.kotlin.KotlinModule
 import java.net.URI
+import java.nio.file.Files
 import java.nio.file.Path
 import java.time.Instant
 import java.util.UUID
@@ -21,6 +22,18 @@ fun main(args: Array<String>) {
     val json = JsonMapper.builder().addModule(KotlinModule.Builder().build()).build()
     val root = Path.of(System.getenv("PROMPT_EVAL_DIR") ?: ".local/prompt-eval")
     val history = EvalHistory(root, json)
+    if (System.getProperty("uliss.promptEval.historyOnly") == "true") {
+        manageHistory(args, history)
+        return
+    }
+    when (args.toList()) {
+        emptyList<String>() -> evaluate(history, json, listOf(EvalApi.CHAT_COMPLETIONS, EvalApi.RESPONSES))
+        listOf("responses") -> evaluate(history, json, listOf(EvalApi.RESPONSES))
+        else -> error("Usage: promptEval [responses]")
+    }
+}
+
+private fun manageHistory(args: Array<String>, history: EvalHistory) {
     when (args.firstOrNull()) {
         "compare" -> {
             require(args.size == 3) { "Usage: compare BEFORE_RUN AFTER_RUN" }
@@ -46,19 +59,15 @@ fun main(args: Array<String>) {
             history.save(updated)
             publish(history, updated)
         }
-        "responses" -> {
-            require(args.size == 1) { "Usage: responses" }
-            evaluate(history, json, listOf(EvalApi.RESPONSES))
-        }
-        null -> evaluate(history, json, listOf(EvalApi.CHAT_COMPLETIONS, EvalApi.RESPONSES))
-        else -> error("Usage: promptEval [responses | compare BEFORE_RUN AFTER_RUN | link-pr RUN_ID PR_URL [VARIANT]]")
+        else -> error("Usage: promptEvalHistory {compare BEFORE_RUN AFTER_RUN | link-pr RUN_ID PR_URL [VARIANT]}")
     }
 }
 
 private fun evaluate(history: EvalHistory, json: JsonMapper, apis: List<EvalApi>) {
-    val key = System.getenv("OPENAI_API_KEY")?.takeIf(String::isNotBlank) ?: error("Set OPENAI_API_KEY")
-    val judgeModel = System.getenv("PROMPT_EVAL_JUDGE_MODEL")?.takeIf(String::isNotBlank)
-        ?: error("Set PROMPT_EVAL_JUDGE_MODEL to the agreed evaluator model")
+    check(listOf("CI", "GITHUB_ACTIONS").none { System.getenv(it).equals("true", ignoreCase = true) }) {
+        "Live prompt evaluation is reserved for manual runs by the user."
+    }
+    val key = System.getenv("OPENAI_API_KEY")?.takeIf(String::isNotBlank) ?: readLocalApiKey()
     val environment = StandardEnvironment()
     YamlPropertySourceLoader().load("note defaults", ClassPathResource(NOTE_DEFAULTS_RESOURCE))
         .forEach { environment.propertySources.addLast(it) }
@@ -100,14 +109,14 @@ private fun evaluate(history: EvalHistory, json: JsonMapper, apis: List<EvalApi>
     val now = Instant.now()
     val run = EvalRun(
         "${now.epochSecond}-${UUID.randomUUID()}", now.toString(), "${corpus.version}:${fingerprint(corpusText)}",
-        EvalJudge.fingerprint, judgeModel, series, variants, variants.last().id, variants.size * REPEATS * corpus.scenarios.size,
+        EvalJudge.fingerprint, model, series, variants, variants.last().id, variants.size * REPEATS * corpus.scenarios.size,
         criteriaByScenario = corpus.scenarios.associate { it.id to EvalJudge.criteria(it.kind).keys },
     )
     history.start(run)
-    println("Prompt evaluation: ${run.id}, ${run.expectedCases} scenario repeats. Judge: $judgeModel")
+    println("Prompt evaluation: ${run.id}, ${run.expectedCases} scenario repeats. Judge: $model")
     try {
-        EvalClients(EvalApi.RESPONSES, key, judgeModel, useNoteDefaults = false).use { judgeClient ->
-            val judge = EvalJudge(judgeClient, judgeModel, json)
+        EvalClients(EvalApi.RESPONSES, key, model, useNoteDefaults = false).use { judgeClient ->
+            val judge = EvalJudge(judgeClient, model, json)
             val providers = mutableMapOf<EvalVariant, EvalClients>()
             try {
                 for (variant in variants) providers[variant] = EvalClients(variant.api, key, model)
@@ -131,6 +140,15 @@ private fun evaluate(history: EvalHistory, json: JsonMapper, apis: List<EvalApi>
     check(EvalReport.complete(history.run(run.id), history.results(run.id))) {
         "Evaluation incomplete. Saved details for run ${run.id}."
     }
+}
+
+private fun readLocalApiKey(): String {
+    val file = Path.of("infra", ".env")
+    val assignment = Regex("""^\s*(?:export\s+)?OPENAI_API_KEY\s*=\s*(?:"([^\s"]+)"|'([^\s']+)'|([^\s#'\"]+))(?:\s+#.*)?\s*$""")
+    val key = if (Files.isRegularFile(file)) Files.newBufferedReader(file).useLines { lines ->
+        lines.mapNotNull { assignment.matchEntire(it)?.groupValues?.drop(1)?.firstOrNull(String::isNotEmpty) }.lastOrNull()
+    } else null
+    return requireNotNull(key) { "Set OPENAI_API_KEY in the environment or infra/.env" }
 }
 
 private fun record(

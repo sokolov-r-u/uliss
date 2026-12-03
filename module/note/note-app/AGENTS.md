@@ -73,10 +73,13 @@ never preemptively (a `graph` domain is planned but doesn't exist yet).
 
 ## Verification
 
-- For a change that can affect generated chat replies or new summaries, run the same standalone prompt evaluation on
-  the base and candidate revisions. This includes changes to prompts, generation settings, models, API, input context,
-  tools, and output schemas. Follow [Prompt evaluation](README.md#prompt-evaluation) for the explicit command and
-  compare the two runs with the same corpus, rubric, and judge.
+- Only the user may launch live `:note:promptEval` manually. Agents must never launch a live evaluation, including
+  for verification, retries, or baselines. Keep prompt evaluation and its harness checks out of ordinary unit and
+  integration tests, regular builds, CI, and automation.
+- For a change that can affect generated chat replies or new summaries, request the user's manual evaluation of the
+  base and candidate revisions. This includes changes to prompts, generation settings, models, API, input context,
+  tools, and schemas. Follow [Prompt evaluation](README.md#prompt-evaluation) and compare saved results with the same
+  corpus, rubric, and judge. For a model change that also changes the judge, review the reports separately.
 - Review scores by criterion and read the responses where quality drops or the repeats disagree. Record the run IDs,
   comparison outcome, and any incomplete verification in the PR. Link the PR in the local evaluation history. The
   full reports and model output stay local.
