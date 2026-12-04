@@ -37,6 +37,9 @@ import io.uliss.note_service.service.tool.NotesSearchProperties
 import io.uliss.note_service.service.tool.NotesSearchTool
 import io.uliss.note_service.util.ChatPrompts
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.CsvSource
+import org.junit.jupiter.params.provider.ValueSource
 import org.mockito.Mockito
 import org.springframework.ai.chat.client.ChatClient
 import org.springframework.ai.chat.messages.AssistantMessage
@@ -44,10 +47,13 @@ import org.springframework.ai.chat.messages.Message
 import org.springframework.ai.chat.messages.SystemMessage
 import org.springframework.ai.chat.messages.UserMessage
 import org.springframework.ai.chat.metadata.ChatResponseMetadata
+import org.springframework.ai.chat.metadata.ChatGenerationMetadata
 import org.springframework.ai.chat.metadata.DefaultUsage
+import org.springframework.ai.chat.metadata.FinishReasonCategory
 import org.springframework.ai.chat.model.ChatResponse
 import org.springframework.ai.chat.model.Generation
 import org.springframework.ai.openai.responses.OpenAiResponsesChatOptions
+import org.springframework.ai.openai.responses.OpenAiResponsesMetadata
 import reactor.core.publisher.Flux
 import reactor.core.publisher.Sinks
 import reactor.test.StepVerifier
@@ -231,6 +237,120 @@ class AssistantServiceTest {
             .expectNext(AssistantStreamEvent.AppendText("Hi"))
             .expectError(RuntimeException::class.java)
             .verify(Duration.ofSeconds(1))
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["", "The album"])
+    fun `a truncated completion saves the interrupted result before publishing its status`(content: String) {
+        val userId = UUID.randomUUID()
+        val chatId = UUID.randomUUID()
+        val turnId = UUID.randomUUID()
+        val terminalChunk = ChatResponse(listOf(Generation(
+            AssistantMessage(""),
+            ChatGenerationMetadata.builder().finishReasonCategory(FinishReasonCategory.TRUNCATED).build(),
+        )))
+        val textChunks = if (content.isEmpty()) Flux.empty() else replies(content)
+        startGeneration(userId, chatId, turnId, textChunks.concatWithValues(terminalChunk, usageChunk(100, 0)))
+        val status = if (content.isEmpty()) ChatTurnStatus.FAILED else ChatTurnStatus.PARTIAL
+        Mockito.`when`(chatTurnService.finishGenerationAttempt(userId, chatId, turnId, 1, content, status)).thenReturn(true)
+        Mockito.`when`(chatTurnService.finishGenerationAttempt(userId, chatId, turnId, 1, content, ChatTurnStatus.COMPLETE))
+            .thenReturn(true)
+        val expected = buildList {
+            if (content.isNotEmpty()) add(AssistantStreamEvent.AppendText(content))
+            add(AssistantStreamEvent.GenerationFailed(status))
+        }
+
+        StepVerifier.create(assistantService.streamReply(userId, chatId, turnId, "hi", noSearch).events)
+            .expectNextSequence(expected)
+            .verifyComplete()
+
+        Mockito.verify(chatTurnService).finishGenerationAttempt(userId, chatId, turnId, 1, content, status)
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = [false, true])
+    fun `a completed refusal is shown and persisted exactly once`(alreadyStreamed: Boolean) {
+        val userId = UUID.randomUUID()
+        val chatId = UUID.randomUUID()
+        val turnId = UUID.randomUUID()
+        val refusal = "I can’t help with that request."
+        val terminalChunk = ChatResponse(listOf(Generation(
+            AssistantMessage(""),
+            ChatGenerationMetadata.builder().finishReasonCategory(FinishReasonCategory.FILTERED)
+                .metadata(OpenAiResponsesMetadata.STATUS, "completed")
+                .metadata(OpenAiResponsesMetadata.REFUSAL, refusal)
+                .build(),
+        )))
+        val textChunks = if (alreadyStreamed) replies(refusal) else Flux.empty()
+        startGeneration(userId, chatId, turnId, textChunks.concatWithValues(terminalChunk))
+        Mockito.`when`(chatTurnService.finishGenerationAttempt(userId, chatId, turnId, 1, refusal, ChatTurnStatus.COMPLETE))
+            .thenReturn(true)
+        Mockito.`when`(chatTurnService.finishGenerationAttempt(userId, chatId, turnId, 1, "", ChatTurnStatus.COMPLETE))
+            .thenReturn(true)
+
+        StepVerifier.create(assistantService.streamReply(userId, chatId, turnId, "hi", noSearch).events)
+            .expectNext(AssistantStreamEvent.AppendText(refusal), AssistantStreamEvent.GenerationCompleted)
+            .verifyComplete()
+
+        Mockito.verify(chatTurnService).finishGenerationAttempt(userId, chatId, turnId, 1, refusal, ChatTurnStatus.COMPLETE)
+    }
+
+    @ParameterizedTest
+    @CsvSource(
+        "FILTERED, incomplete, FAILED, ''",
+        "FILTERED, incomplete, PARTIAL, Draft",
+        "TOOL_CALL, completed, FAILED, ''",
+        "OTHER, incomplete, PARTIAL, Draft",
+        "OTHER, completed, COMPLETE, Answer",
+        "COMPLETED, completed, COMPLETE, Answer",
+    )
+    fun `the terminal provider reason controls the saved outcome`(
+        category: FinishReasonCategory,
+        providerStatus: String,
+        turnStatus: ChatTurnStatus,
+        content: String,
+    ) {
+        val userId = UUID.randomUUID()
+        val chatId = UUID.randomUUID()
+        val turnId = UUID.randomUUID()
+        val terminalChunk = ChatResponse(listOf(Generation(
+            AssistantMessage(""),
+            ChatGenerationMetadata.builder().finishReasonCategory(category)
+                .metadata(OpenAiResponsesMetadata.STATUS, providerStatus)
+                .build(),
+        )))
+        val textChunks = if (content.isEmpty()) Flux.empty() else replies(content)
+        startGeneration(userId, chatId, turnId, textChunks.concatWithValues(terminalChunk))
+        Mockito.`when`(chatTurnService.finishGenerationAttempt(userId, chatId, turnId, 1, content, ChatTurnStatus.COMPLETE))
+            .thenReturn(true)
+        Mockito.`when`(chatTurnService.finishGenerationAttempt(userId, chatId, turnId, 1, content, turnStatus))
+            .thenReturn(true)
+        val expected = buildList {
+            if (content.isNotEmpty()) add(AssistantStreamEvent.AppendText(content))
+            add(if (turnStatus == ChatTurnStatus.COMPLETE) {
+                AssistantStreamEvent.GenerationCompleted
+            } else {
+                AssistantStreamEvent.GenerationFailed(turnStatus)
+            })
+        }
+        val logger = LoggerFactory.getLogger(AssistantService::class.java) as Logger
+        val appender = ListAppender<ILoggingEvent>().apply { start() }
+        logger.addAppender(appender)
+        try {
+            StepVerifier.create(assistantService.streamReply(userId, chatId, turnId, "hi", noSearch).events)
+                .expectNextSequence(expected)
+                .verifyComplete()
+        } finally {
+            logger.detachAppender(appender)
+        }
+
+        Mockito.verify(chatTurnService).finishGenerationAttempt(userId, chatId, turnId, 1, content, turnStatus)
+        if (category == FinishReasonCategory.OTHER) {
+            val warning = appender.list.single { it.level == Level.WARN }.formattedMessage
+            assertTrue(warning.contains("chat=$chatId turn=$turnId"))
+            assertTrue(warning.contains(providerStatus))
+            assertFalse(warning.contains(content))
+        }
     }
 
     @Test

@@ -1068,3 +1068,12 @@ one it replaces. Format: see the repository `AGENTS.md` ("Architecture decisions
 - **Consequences:** Ordinary automated checks need no provider credential. Quality comparisons include individual
   criteria and replies alongside overall averages. Local reports can be linked to a PR without publishing model text.
 - **Source:** Task `2026-12-03-note-prompt-eval.md`.
+
+## 2026-12-04 — Finalize chat replies from the provider's terminal generation
+
+- **Decision:** Preserve Spring AI's last informative finish category across streamed chunks. Save truncated or
+  interrupted text as `PARTIAL` and an interruption without text as `FAILED`. A completed provider refusal is a
+  completed chat reply. A tool request can lead to another generation before the turn finishes.
+- **Consequences:** Publish the saved status through the existing SSE events. Record unknown provider finish
+  categories with technical identifiers and status only. The existing error, cancellation, and fencing paths apply.
+- **Source:** Task `2026-12-04-chat-web-search.md`.

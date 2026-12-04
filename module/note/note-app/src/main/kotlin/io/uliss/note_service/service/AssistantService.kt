@@ -15,8 +15,10 @@ import io.uliss.note_service.service.tool.NotesSearchTool
 import io.uliss.note_service.util.ChatPrompts
 import org.springframework.ai.chat.client.ChatClient
 import org.springframework.ai.chat.messages.MessageType
+import org.springframework.ai.chat.metadata.FinishReasonCategory
 import org.springframework.ai.chat.model.ChatResponse
 import org.springframework.ai.openai.responses.OpenAiResponsesChatOptions
+import org.springframework.ai.openai.responses.OpenAiResponsesMetadata
 import org.springframework.stereotype.Service
 import reactor.core.Disposable
 import reactor.core.Disposables
@@ -139,7 +141,10 @@ class AssistantService(
         noteSearch: NoteSearch,
         userBackground: UserBackground?,
     ): Flux<AssistantStreamEvent> = Flux.defer {
-        var finalized = false
+        var finishReason = FinishReasonCategory.UNSPECIFIED
+        var providerStatus: String? = null
+        var completedRefusal: String? = null
+        var finalizedStatus: ChatTurnStatus? = null
         Flux.usingWhen(
             Mono.fromSupplier { StringBuilder() },
             { reply ->
@@ -158,14 +163,52 @@ class AssistantService(
                         activities.tryEmitNext(AssistantStreamEvent.Activity(AssistantActivity.THINKING))
                     },
                 )
-                val text = streamProviderTokens(resolution, userBackground, tool)
+                val text = streamProviderResponses(resolution, userBackground, tool)
+                    .handle<String> { response, sink ->
+                        val generation = response.result ?: return@handle
+                        val reason = generation.metadata.finishReasonCategory
+                        if (reason != FinishReasonCategory.UNSPECIFIED) {
+                            finishReason = reason
+                            providerStatus = generation.metadata.get<String>(OpenAiResponsesMetadata.STATUS)
+                            completedRefusal = generation.metadata.get<String>(OpenAiResponsesMetadata.REFUSAL)
+                                ?.takeIf {
+                                    it.isNotBlank() && reason == FinishReasonCategory.FILTERED &&
+                                        providerStatus == "completed"
+                                }
+                        }
+                        generation.output.text?.takeIf(String::isNotEmpty)?.let(sink::next)
+                    }
+                    .concatWith(Mono.defer {
+                        Mono.justOrEmpty(completedRefusal?.takeUnless { reply.trimEnd().endsWith(it.trimEnd()) }?.let {
+                            if (reply.isEmpty()) it else "\n\n$it"
+                        })
+                    })
                     .doOnNext(reply::append)
                     .map<AssistantStreamEvent> { AssistantStreamEvent.AppendText(it) }
                     .doFinally { activities.tryEmitComplete() }
                 Flux.merge(activities.asFlux(), text)
             },
             { reply ->
-                persistAssistantResult(resolution, reply, ChatTurnStatus.COMPLETE).doOnNext { finalized = it }
+                val status = when (finishReason) {
+                    FinishReasonCategory.TRUNCATED, FinishReasonCategory.TOOL_CALL -> interruptedStatus(reply)
+                    FinishReasonCategory.FILTERED ->
+                        if (completedRefusal == null) interruptedStatus(reply) else ChatTurnStatus.COMPLETE
+
+                    FinishReasonCategory.OTHER -> {
+                        val safeStatus = providerStatus.takeIf { it == "incomplete" || it == "completed" } ?: "unknown"
+                        log.warn(
+                            "unknown provider finish reason for chat=${resolution.turn.chatId} turn=${resolution.turn.id} " +
+                                "providerStatus=$safeStatus",
+                            "streamNewGeneration",
+                        )
+                        if (providerStatus == "incomplete") interruptedStatus(reply) else ChatTurnStatus.COMPLETE
+                    }
+
+                    FinishReasonCategory.COMPLETED, FinishReasonCategory.UNSPECIFIED -> ChatTurnStatus.COMPLETE
+                }
+                persistAssistantResult(resolution, reply, status).doOnNext { saved ->
+                    if (saved) finalizedStatus = status
+                }
             },
             { reply, ex ->
                 log.error(
@@ -176,7 +219,9 @@ class AssistantService(
                 persistAssistantResult(resolution, reply, interruptedStatus(reply))
             },
             { reply -> persistAssistantResult(resolution, reply, interruptedStatus(reply)) },
-        ).concatWith(Mono.defer { if (finalized) Mono.just(AssistantStreamEvent.GenerationCompleted) else lostFenceEvent(resolution) })
+        ).concatWith(Mono.defer {
+            finalizedStatus?.let { Mono.just(it.toReplayEvent()) } ?: lostFenceEvent(resolution)
+        })
     }
 
     /**
@@ -193,11 +238,11 @@ class AssistantService(
             }
         }.subscribeOn(Schedulers.boundedElastic())
 
-    private fun streamProviderTokens(
+    private fun streamProviderResponses(
         resolution: ChatTurnRequestResolution.StartGeneration,
         userBackground: UserBackground?,
         notesSearchTool: NotesSearchTool,
-    ): Flux<String> = Flux.defer {
+    ): Flux<ChatResponse> = Flux.defer {
         val chatId = resolution.turn.chatId
         val cut = resolution.cut
         val messages = ChatPrompts.replyMessages(userBackground, cut?.notes, resolution.history)
@@ -216,7 +261,6 @@ class AssistantService(
             .stream()
             .chatResponse()
             .doOnNext { logUsage(chatId, it) }
-            .handle { response, sink -> response.result?.output?.text?.takeIf { it.isNotEmpty() }?.let(sink::next) }
     }
 
     /** What the model gets instead of the whole chat; counts only, never the text of messages or notes. */
@@ -227,7 +271,7 @@ class AssistantService(
             "chat=$chatId context boundary=yes notes=${cut.notes.size} noteChars=${cut.notes.sumOf { it.content.length }} " +
                     "overlap=${cut.overlap} tail=${sent - cut.overlap} skipped=${cut.skipped}"
         }
-        log.info(message, "streamProviderTokens")
+        log.info(message, "streamProviderResponses")
     }
 
     /** Only the final stream chunk carries usage; earlier chunks report zero prompt tokens. */
@@ -237,7 +281,7 @@ class AssistantService(
         log.info(
             "chat=$chatId usage prompt=${usage.promptTokens} cached=${usage.cacheReadInputTokens ?: 0} " +
                     "completion=${usage.completionTokens}",
-            "streamProviderTokens",
+            "streamProviderResponses",
         )
     }
 

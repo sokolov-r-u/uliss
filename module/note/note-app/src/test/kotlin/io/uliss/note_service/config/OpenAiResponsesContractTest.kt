@@ -23,6 +23,8 @@ import org.springframework.ai.openai.OpenAiAudioTranscriptionModel
 import org.springframework.ai.openai.OpenAiEmbeddingModel
 import org.springframework.ai.openai.responses.OpenAiResponsesChatModel
 import org.springframework.ai.openai.responses.OpenAiResponsesChatOptions
+import org.springframework.ai.openai.responses.OpenAiResponsesMetadata
+import org.springframework.ai.chat.metadata.FinishReasonCategory
 import org.springframework.ai.openai.responses.OpenAiResponsesException
 import org.springframework.boot.autoconfigure.AutoConfigurations
 import org.springframework.boot.env.YamlPropertySourceLoader
@@ -119,6 +121,11 @@ class OpenAiResponsesContractTest {
                 .block(Duration.ofSeconds(10))
             val responses = assertNotNull(chunks)
             assertEquals(
+                FinishReasonCategory.COMPLETED,
+                responses.mapNotNull { it.result?.metadata?.finishReasonCategory }
+                    .last { it != FinishReasonCategory.UNSPECIFIED },
+            )
+            assertEquals(
                 listOf("I found", " Satori."),
                 responses.mapNotNull { it.result?.output?.text?.takeIf(String::isNotEmpty) },
             )
@@ -149,6 +156,34 @@ class OpenAiResponsesContractTest {
             val toolOutput = continuation.body.path("input").first { it.path("type").asString() == "function_call_output" }
             assertEquals("call_test", toolOutput.path("call_id").asString())
             assertTrue(toolOutput.path("output").asString().contains("Loves Satori."))
+        }
+    }
+
+    @Test
+    fun `Responses exposes truncation and the text of a completed refusal in the terminal metadata`() {
+        val incomplete = response("resp_incomplete", emptyList()) + mapOf(
+            "status" to "incomplete",
+            "incomplete_details" to mapOf("reason" to "max_output_tokens"),
+        )
+        val refusal = json.readTree(
+            """{"type":"message","id":"msg_test","role":"assistant","status":"completed","content":[{"type":"refusal","refusal":"I can't help with that."}]}"""
+        )
+        val replies = listOf(
+            sse(event("response.incomplete", 0, "response" to incomplete)),
+            sse(event("response.completed", 0, "response" to response("resp_refusal", listOf(refusal)))),
+        )
+        withResponses("text/event-stream", replies) { client, _ ->
+            val terminals = replies.map {
+                client.prompt().user("Question").stream().chatResponse()
+                    .mapNotNull { it.result?.metadata }
+                    .filter { it.finishReasonCategory != FinishReasonCategory.UNSPECIFIED }
+                    .blockLast(Duration.ofSeconds(5))
+            }
+            val (truncated, filtered) = terminals.map { assertNotNull(it) }
+            assertEquals(FinishReasonCategory.TRUNCATED, truncated.finishReasonCategory)
+            assertEquals(FinishReasonCategory.FILTERED, filtered.finishReasonCategory)
+            assertEquals("completed", filtered.get<String>(OpenAiResponsesMetadata.STATUS))
+            assertEquals("I can't help with that.", filtered.get<String>(OpenAiResponsesMetadata.REFUSAL))
         }
     }
 
