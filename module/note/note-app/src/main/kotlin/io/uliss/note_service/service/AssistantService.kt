@@ -1,5 +1,8 @@
 package io.uliss.note_service.service
 
+import dev.openfeature.sdk.Client
+import dev.openfeature.sdk.ImmutableContext
+import io.uliss.featureflags.FeatureFlagKeys
 import io.uliss.logging.logger.AppLogger
 import io.uliss.note_service.dto.internal.AssistantActivity
 import io.uliss.note_service.dto.internal.AssistantStreamEvent
@@ -40,6 +43,7 @@ class AssistantService(
     private val properties: AssistantProperties,
     private val notesSearchProperties: NotesSearchProperties,
     private val webSearch: OpenAiWebSearch,
+    private val featureFlags: Client,
 ) {
     private val log = AppLogger.of(AssistantService::class)
 
@@ -169,7 +173,10 @@ class AssistantService(
                         activities.tryEmitNext(AssistantStreamEvent.Activity(AssistantActivity.THINKING))
                     },
                 )
-                val webTool = WebSearchTool(
+                val webSearchEnabled = featureFlags.getBooleanValue(
+                    FeatureFlagKeys.CHAT_WEB_SEARCH, false, ImmutableContext(resolution.turn.userId.toString()),
+                )
+                val webTool = if (webSearchEnabled) WebSearchTool(
                     chatId = resolution.turn.chatId,
                     search = webSearch::find,
                     keepLease = { chatTurnService.extendLease(resolution.turn) },
@@ -183,7 +190,7 @@ class AssistantService(
                         newWebContext = evidence
                         references.renderEvidence(evidence)
                     },
-                )
+                ) else null
                 val text = streamProviderResponses(resolution, userBackground, notesTool, webTool, references)
                     .handle<String> { response, sink ->
                         val generation = response.result ?: return@handle
@@ -270,7 +277,7 @@ class AssistantService(
         resolution: ChatTurnRequestResolution.StartGeneration,
         userBackground: UserBackground?,
         notesSearchTool: NotesSearchTool,
-        webSearchTool: WebSearchTool,
+        webSearchTool: WebSearchTool?,
         references: WebSearchReferences,
     ): Flux<ChatResponse> = Flux.defer {
         val chatId = resolution.turn.chatId
@@ -278,9 +285,11 @@ class AssistantService(
         val messages = ChatPrompts.replyMessages(userBackground, cut?.notes, resolution.history, resolution.webContext, references)
         logContext(chatId, cut, messages.count { it.messageType != MessageType.SYSTEM })
         chatClient.prompt()
-            .system(ChatPrompts.CHAT_SYSTEM_PROMPT_WITH_WEB)
+            .system(if (webSearchTool == null) ChatPrompts.CHAT_SYSTEM_PROMPT else ChatPrompts.CHAT_SYSTEM_PROMPT_WITH_WEB)
             .messages(messages)
-            .tools(notesSearchTool, webSearchTool)
+            .let { request ->
+                if (webSearchTool == null) request.tools(notesSearchTool) else request.tools(notesSearchTool, webSearchTool)
+            }
             .options(
                 OpenAiResponsesChatOptions.builder()
                     .reasoningEffort(properties.reasoningEffort)

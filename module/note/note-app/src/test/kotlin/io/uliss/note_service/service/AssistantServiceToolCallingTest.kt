@@ -1,5 +1,8 @@
 package io.uliss.note_service.service
 
+import dev.openfeature.sdk.Client
+import dev.openfeature.sdk.ImmutableContext
+import io.uliss.featureflags.FeatureFlagKeys
 import io.uliss.note_service.anyValue
 import io.uliss.note_service.captorFor
 import io.uliss.note_service.captureValue
@@ -83,6 +86,7 @@ class AssistantServiceToolCallingTest {
     private val chatTurnService = Mockito.mock(ChatTurnService::class.java)
     private val webSearch = Mockito.mock(OpenAiWebSearch::class.java)
     private val model = SearchingModel()
+    private val featureFlags = Mockito.mock(Client::class.java)
 
     private fun assistantService(model: ChatModel) = AssistantService(
         ChatClient.builder(model).build(),
@@ -90,11 +94,18 @@ class AssistantServiceToolCallingTest {
         AssistantProperties(reasoningEffort = "low", verbosity = "low"),
         NotesSearchProperties(topK = 3, minSimilarity = 0.6, maxCallsPerTurn = 3),
         webSearch,
+        featureFlags,
     )
 
     private val userId = UUID.randomUUID()
     private val chatId = UUID.randomUUID()
     private val turnId = UUID.randomUUID()
+
+    private fun enableWebSearch() {
+        Mockito.`when`(
+            featureFlags.getBooleanValue(eqValue(FeatureFlagKeys.CHAT_WEB_SEARCH), eqValue(false), anyValue<ImmutableContext>()),
+        ).thenAnswer { it.getArgument<ImmutableContext>(2).targetingKey == userId.toString() }
+    }
 
     @Test
     fun `a model that keeps searching past the limit ends the turn instead of looping`() {
@@ -174,7 +185,8 @@ class AssistantServiceToolCallingTest {
         assertEquals(2, model.prompts.size)
         model.prompts.forEach { prompt ->
             val options = prompt.options as ToolCallingChatOptions
-            assertEquals(listOf("searchNotes", "searchWeb"), options.toolCallbacks?.map { it.toolDefinition.name() })
+            assertEquals(listOf("searchNotes"), options.toolCallbacks?.map { it.toolDefinition.name() })
+            assertTrue(prompt.instructions.none { "Use searchWeb" in it.text.orEmpty() })
             assertEquals(chatId.toString(), (prompt.options as OpenAiResponsesChatOptions).promptCacheKey)
         }
         val saved = captorFor<String>(String::class.java)
@@ -183,6 +195,7 @@ class AssistantServiceToolCallingTest {
             saved.captureValue(), eqValue(ChatTurnStatus.COMPLETE), Mockito.isNull(),
         )
         assertTrue(saved.value.startsWith("Seen: "))
+        Mockito.verifyNoInteractions(webSearch)
     }
 
     @Test
@@ -190,6 +203,7 @@ class AssistantServiceToolCallingTest {
         startTurn()
         val answer = "Satori came out in 1971 [1][web-source-1]."
         val displayed = "Satori came out in 1971 [1](<https://catalog.example/satori>)."
+        enableWebSearch()
         val webModel = SearchingModel(toolName = "searchWeb", answer = answer)
         val sources = listOf(WebSearchSource("Catalog", "https://catalog.example/satori"))
         val evidence = WebSearchEvidence("Satori came out in 1971.", sources, Instant.EPOCH)
@@ -217,6 +231,7 @@ class AssistantServiceToolCallingTest {
     @Test
     fun `notes rounds do not restore the web search budget`() {
         startTurn()
+        enableWebSearch()
         val webModel = SearchingModel(toolName = "searchWeb", subsequentTools = listOf("searchNotes", "searchWeb"))
         var notesCalls = 0
         Mockito.`when`(chatTurnService.finishGenerationAttempt(
@@ -241,6 +256,7 @@ class AssistantServiceToolCallingTest {
     @Test
     fun `a reply interrupted after a web citation keeps its resolved link`() {
         startTurn()
+        enableWebSearch()
         val webModel = SearchingModel(toolName = "searchWeb", answer = "Satori [1][web-source-1]", failAfterAnswer = true)
         val displayed = "Satori [1](<https://catalog.example/satori>)"
         val evidence = WebSearchEvidence(

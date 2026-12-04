@@ -1103,3 +1103,11 @@ one it replaces. Format: see the repository `AGENTS.md` ("Architecture decisions
 - **Consequences:** Each citation points to an annotated source. Saved evidence enters subsequent Responses
   requests as assistant history. The main conversation and its tool loop continue to use Spring AI.
 - **Source:** Task `2026-12-04-chat-web-search.md`.
+
+## 2026-12-04 — Make external chat search opt-in
+
+- **Decision:** Evaluate `chat-web-search` with the turn owner's ID once per generation attempt, defaulting to off.
+  Add the web tool and its instructions only when enabled. The flag is server-side.
+- **Consequences:** Disabling the flag stops new attempts from making metered web calls while leaving notes search
+  and previously retrieved evidence available.
+- **Source:** Task `2026-12-04-chat-web-search.md`.

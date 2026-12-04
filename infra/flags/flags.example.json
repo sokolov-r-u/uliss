@@ -21,6 +21,12 @@
       "targeting": { "if": [{ "$ref": "betaUsers" }, "on", "off"] }
     },
 
+    "chat-web-search": {
+      "state": "ENABLED",
+      "variants": { "on": true, "off": false },
+      "defaultVariant": "off"
+    },
+
     // On for everyone: no targeting, so the default variant applies.
     "example-everyone": {
       "state": "ENABLED",

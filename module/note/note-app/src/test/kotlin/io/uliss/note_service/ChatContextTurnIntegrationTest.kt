@@ -1,5 +1,6 @@
 package io.uliss.note_service
 
+import io.uliss.featureflags.FeatureFlagKeys
 import io.uliss.note_service.dto.internal.WebSearchEvidence
 import io.uliss.note_service.dto.internal.WebSearchSource
 import io.uliss.note_service.model.ChatEntity
@@ -67,12 +68,14 @@ class ChatContextTurnIntegrationTest : NoteIntegrationTest() {
     private fun provider(vararg replies: Flux<ChatResponse>) {
         val streamResponseSpec = Mockito.mock(ChatClient.StreamResponseSpec::class.java)
         Mockito.`when`(chatClient.prompt()).thenReturn(requestSpec)
+        Mockito.`when`(requestSpec.system(ChatPrompts.CHAT_SYSTEM_PROMPT)).thenReturn(requestSpec)
         Mockito.`when`(requestSpec.system(ChatPrompts.CHAT_SYSTEM_PROMPT_WITH_WEB)).thenReturn(requestSpec)
         Mockito.`when`(requestSpec.messages(anyValue<List<Message>>())).thenAnswer {
             sentMessages += it.getArgument<List<Message>>(0)
             requestSpec
         }
         Mockito.`when`(requestSpec.options(anyValue<OpenAiResponsesChatOptions.Builder>())).thenReturn(requestSpec)
+        Mockito.`when`(requestSpec.tools(anyValue<Any>())).thenReturn(requestSpec)
         Mockito.`when`(requestSpec.tools(anyValue<Any>(), anyValue<Any>())).thenReturn(requestSpec)
         Mockito.`when`(requestSpec.stream()).thenReturn(streamResponseSpec)
         Mockito.`when`(streamResponseSpec.chatResponse()).thenReturn(replies.first(), *replies.drop(1).toTypedArray())
@@ -130,6 +133,7 @@ class ChatContextTurnIntegrationTest : NoteIntegrationTest() {
     @Test
     fun `a follow up uses saved web evidence from its own history without exposing it in chat history`() {
         val userId = UUID.randomUUID()
+        featureFlags.enableFor(FeatureFlagKeys.CHAT_WEB_SEARCH, userId.toString())
         val chat = chatRepository.save(ChatEntity(userId, "Satori"))
         val otherChat = chatRepository.save(ChatEntity(userId, "Different chat"))
         val evidence = WebSearchEvidence(

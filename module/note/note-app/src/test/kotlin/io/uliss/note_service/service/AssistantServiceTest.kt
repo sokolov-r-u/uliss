@@ -79,6 +79,7 @@ class AssistantServiceTest {
         AssistantProperties(reasoningEffort = "low", verbosity = "low"),
         NotesSearchProperties(),
         Mockito.mock(OpenAiWebSearch::class.java),
+        Mockito.mock(dev.openfeature.sdk.Client::class.java),
     )
     private val noSearch = NoteSearch { _, _, _ -> emptyList() }
     private val requestSpec = Mockito.mock(ChatClient.ChatClientRequestSpec::class.java)
@@ -113,10 +114,10 @@ class AssistantServiceTest {
 
     private fun mockRequestChain() {
         Mockito.`when`(chatClient.prompt()).thenReturn(requestSpec)
-        Mockito.`when`(requestSpec.system(ChatPrompts.CHAT_SYSTEM_PROMPT_WITH_WEB)).thenReturn(requestSpec)
+        Mockito.`when`(requestSpec.system(ChatPrompts.CHAT_SYSTEM_PROMPT)).thenReturn(requestSpec)
         Mockito.`when`(requestSpec.messages(anyValue<List<Message>>())).thenReturn(requestSpec)
         Mockito.`when`(requestSpec.options(anyValue<OpenAiResponsesChatOptions.Builder>())).thenReturn(requestSpec)
-        Mockito.`when`(requestSpec.tools(anyValue<Any>(), anyValue<Any>())).thenReturn(requestSpec)
+        Mockito.`when`(requestSpec.tools(anyValue<Any>())).thenReturn(requestSpec)
     }
 
     /** The notes search tool registered on the provider request. */
