@@ -204,8 +204,13 @@ class AssistantService(
                             if (reply.isEmpty()) it else "\n\n$it"
                         })
                     })
+                    .map(references::renderChunk)
+                    .filter(String::isNotEmpty)
+                    .concatWith(Mono.fromSupplier(references::finish).filter(String::isNotEmpty))
+                    .onErrorResume { error ->
+                        Mono.fromSupplier(references::finish).filter(String::isNotEmpty).concatWith(Mono.error(error))
+                    }
                     .doOnNext(reply::append)
-                    .concatWith(Mono.defer { Mono.justOrEmpty(references.findDefinitions(reply)) }.doOnNext(reply::append))
                     .map<AssistantStreamEvent> { AssistantStreamEvent.AppendText(it) }
                     .doFinally { activities.tryEmitComplete() }
                 Flux.merge(activities.asFlux(), text)

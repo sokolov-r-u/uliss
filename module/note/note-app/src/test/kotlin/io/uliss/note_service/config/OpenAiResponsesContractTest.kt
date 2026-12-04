@@ -10,6 +10,7 @@ import io.uliss.note_service.repository.RetrievedChunk
 import io.uliss.note_service.service.OpenAiWebSearch
 import io.uliss.note_service.service.tool.NotesSearchProperties
 import io.uliss.note_service.service.tool.NotesSearchTool
+import io.uliss.note_service.util.WebSearchReferences
 import org.junit.jupiter.api.Test
 import org.springframework.ai.audio.transcription.TranscriptionModel
 import org.springframework.ai.chat.client.ChatClient
@@ -209,7 +210,10 @@ class OpenAiResponsesContractTest {
 
             val evidence = assertNotNull(search.find("Satori 1971 release date"))
             assertEquals("Satori was released in 1971.", evidence.text)
-            assertEquals(listOf(WebSearchSource("Album catalog", "https://catalog.example/satori")), evidence.sources)
+            assertEquals(
+                listOf(WebSearchSource("Album catalog", "https://catalog.example/satori", evidence.text)),
+                evidence.sources,
+            )
             assertEquals(Instant.EPOCH, evidence.retrievedAt)
             assertEquals(null, search.find("another release date"))
 
@@ -230,6 +234,76 @@ class OpenAiResponsesContractTest {
         withResponsesContext("application/json", listOf(null, reply), maxRetries = 2) { context, requests ->
             assertFailsWith<RuntimeException> { webSearch(context).find("Satori release date") }
             assertEquals(1, requests.size)
+        }
+    }
+
+    @Test
+    fun `each citation range stays attached to its source when evidence is rendered`() {
+        val searchCall = json.readTree(
+            """{"type":"web_search_call","id":"ws_test","status":"completed","action":{"type":"search","query":"Satori publication"}}"""
+        )
+        val title = "The original catalog calls the album Satori."
+        val date = "The reissue was announced in 2019."
+        val answer = "$title $date"
+        val message = json.valueToTree<JsonNode>(mapOf(
+            "type" to "message", "id" to "msg_test", "role" to "assistant", "status" to "completed",
+            "content" to listOf(mapOf(
+                "type" to "output_text", "text" to answer, "annotations" to listOf(
+                    mapOf("type" to "url_citation", "title" to "Catalog", "url" to "https://example.test/title",
+                        "start_index" to 0, "end_index" to title.length),
+                    mapOf("type" to "url_citation", "title" to "Catalog", "url" to "https://example.test/date",
+                        "start_index" to title.length + 1, "end_index" to answer.length),
+                ),
+            )),
+        ))
+        withResponsesContext("application/json", listOf(json.writeValueAsString(response("resp_citations", listOf(searchCall, message))))) {
+            context, _ ->
+            val evidence = assertNotNull(webSearch(context).find("Satori publication"))
+            assertEquals(listOf(title, date), evidence.sources.map(WebSearchSource::excerpt))
+            val blocks = WebSearchReferences().renderEvidence(evidence)
+            assertTrue(blocks.contains("[1][web-source-1] — Catalog\n$title"))
+            assertTrue(blocks.contains("[2][web-source-2] — Catalog\n$date"))
+            assertFalse(evidence.toString().contains(title))
+            assertFalse(evidence.toString().contains("https://example.test/"))
+        }
+    }
+
+    @Test
+    fun `citation offsets are local to each text part of a Responses result`() {
+        val searchCall = json.readTree("""{"type":"web_search_call","id":"ws_test","status":"completed"}""")
+        val first = "The original record came out in 1971."
+        val second = "The new catalog lists Atlantic as publisher."
+        val content = listOf(first, second).mapIndexed { index, text ->
+            mapOf("type" to "output_text", "text" to text, "annotations" to listOf(
+                mapOf("type" to "url_citation", "title" to "Catalog", "url" to "https://example.test/$index",
+                    "start_index" to 0, "end_index" to text.length),
+            ))
+        }
+        val output = json.valueToTree<JsonNode>(mapOf(
+            "type" to "message", "id" to "msg_test", "role" to "assistant", "status" to "completed", "content" to content,
+        ))
+        val jsonBody = json.writeValueAsString(response("resp_multipart", listOf(searchCall, output)))
+        withResponsesContext("application/json", listOf(jsonBody)) { context, _ ->
+            val evidence = assertNotNull(webSearch(context).find("Satori publication"))
+            assertEquals(listOf(first, second), evidence.sources.map(WebSearchSource::excerpt))
+        }
+    }
+
+    @Test
+    fun `the fallback for a citation without a range excludes unrelated output text`() {
+        val searchCall = json.readTree("""{"type":"web_search_call","id":"ws_test","status":"completed"}""")
+        val output = json.readTree(
+            """{"type":"message","id":"msg_test","role":"assistant","status":"completed","content":[
+                {"type":"output_text","text":"The album was released in 1971.","annotations":[
+                    {"type":"url_citation","title":"Catalog","url":"https://example.test/album","start_index":0,"end_index":0}]},
+                {"type":"output_text","text":"An unsourced guess about the producer.","annotations":[]}
+            ]}"""
+        )
+        val jsonBody = json.writeValueAsString(response("resp_no_range", listOf(searchCall, output)))
+        withResponsesContext("application/json", listOf(jsonBody)) { context, _ ->
+            val evidence = assertNotNull(webSearch(context).use { it.find("Satori publication") })
+            assertEquals("The album was released in 1971.", evidence.text)
+            assertFalse(WebSearchReferences().renderEvidence(evidence).contains("unsourced guess"))
         }
     }
 

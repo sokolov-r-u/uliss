@@ -158,7 +158,7 @@ class ChatContextTurnIntegrationTest : NoteIntegrationTest() {
         val prompt = sentMessages[1].map(Message::getText)
         assertTrue(prompt[1].orEmpty().contains(evidence.text))
         val secondReply = chatMessageRepository.findByChatIdOrderByCreatedAtAscIdAsc(chat.id).last()
-        assertTrue(secondReply.content.contains("[web-source-1]: <https://catalog.example/satori>"))
+        assertTrue(secondReply.content.contains("[1](<https://catalog.example/satori>)"))
 
         send(userId, otherChat.id, "What is the label?")
         val filler = (1..8).map { message(chat, ChatMessageRole.USER, "Later message $it") }

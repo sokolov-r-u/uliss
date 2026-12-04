@@ -114,6 +114,7 @@ class ChatTurnStore(
         ).isNotEmpty()
     }
 
+    @Sensitive
     fun findWebContexts(userId: UUID, chatId: UUID, turnIds: Set<UUID>): Map<UUID, WebSearchEvidence> {
         if (turnIds.isEmpty()) return emptyMap()
         return namedJdbcTemplate.query(

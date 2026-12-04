@@ -220,6 +220,7 @@ class NoteLifecycleApiIntegrationTest : NoteIntegrationTest() {
             Mockito.anyInt(),
             anyValue(),
             anyValue(),
+            Mockito.isNull(),
         )
 
         val reply = assistantService.streamReply(userId, chat.id, UUID.randomUUID(), "Question", { _, _, _ -> emptyList() })

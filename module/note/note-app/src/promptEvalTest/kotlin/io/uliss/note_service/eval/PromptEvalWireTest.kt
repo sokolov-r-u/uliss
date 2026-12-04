@@ -117,8 +117,10 @@ class PromptEvalWireTest {
             assertEquals(2, answers.size)
             assertEquals(listOf("Маяк над водой дата релиза"), answers.flatMap(EvalAnswer::webQueries))
             assertTrue(answers.first().webResults.single().contains("13 мая 2004 года"))
-            assertTrue(answers.all { it.text.contains("[web-source-1]: <${source.url}>") })
+            assertTrue(answers.all { it.text.contains("[1](<${source.url}>)") })
             assertTrue(calls.last().second.path("input").toString().contains("вышел 13 мая 2004 года на лейбле"))
+            val evidenceItem = calls.last().second.path("input").single { it.toString().contains("Public web evidence") }
+            assertEquals("assistant", evidenceItem.path("role").asString())
             assertEquals(3, calls.size)
         }
     }

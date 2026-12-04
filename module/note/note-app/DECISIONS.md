@@ -1094,3 +1094,12 @@ one it replaces. Format: see the repository `AGENTS.md` ("Architecture decisions
 - **Consequences:** Follow-up questions can cite saved evidence. The browser and summary worker continue to receive
   ordinary chat messages. The summary boundary limits what the chat model receives without deleting saved evidence.
 - **Source:** Task `2026-12-04-chat-web-search.md`.
+
+## 2026-12-04 — Keep source annotations attached to their original web text
+
+- **Decision:** Read the native Responses output for the isolated web request, using the OpenAI client configured
+  from Spring AI properties. Citation offsets are local to an output text part. Resolve them before grouping by URL.
+  Expand numbered references to inline Markdown during streaming, including before transport interruptions.
+- **Consequences:** Each citation points to an annotated source. Saved evidence enters subsequent Responses
+  requests as assistant history. The main conversation and its tool loop continue to use Spring AI.
+- **Source:** Task `2026-12-04-chat-web-search.md`.

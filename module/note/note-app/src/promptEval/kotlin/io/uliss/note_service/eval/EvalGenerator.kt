@@ -108,7 +108,8 @@ class EvalGenerator(
         val prompt = listOf(RecordedMessage("SYSTEM", system)) +
             messages.map { RecordedMessage(it.messageType.name, it.text.orEmpty()) }
         fun snapshot() = EvalAnswer(
-            prompt, text.toString(), queries.toList(), toolResults.toList(), elapsed(start), firstTextMs, usage,
+            prompt, references.renderChunk(text.toString()) + references.finish(), queries.toList(), toolResults.toList(),
+            elapsed(start), firstTextMs, usage,
             webQueries = webQueries.toList(), webResults = webResults.toList(),
         )
         clients.client.prompt()
@@ -126,7 +127,6 @@ class EvalGenerator(
             }
             .doOnError { record(snapshot()) }
             .blockLast(Duration.ofMinutes(12))
-        references.findDefinitions(text)?.let(text::append)
         return snapshot().also(record)
     }
 

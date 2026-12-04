@@ -1,17 +1,23 @@
 package io.uliss.note_service.service
 
+import com.openai.models.responses.EasyInputMessage
+import com.openai.models.responses.ResponseCreateParams
+import com.openai.models.responses.ResponseFunctionWebSearch
+import com.openai.models.responses.ResponseInputItem
+import com.openai.models.responses.ResponseOutputText
+import com.openai.models.responses.ResponseStatus
+import com.openai.models.responses.ToolChoiceOptions
+import com.openai.models.responses.WebSearchTool
 import io.uliss.logging.annotation.Sensitive
 import io.uliss.note_service.dto.internal.WebSearchEvidence
 import io.uliss.note_service.dto.internal.WebSearchSource
-import org.springframework.ai.chat.client.ChatClient
-import org.springframework.ai.chat.metadata.FinishReasonCategory
+import io.micrometer.observation.ObservationRegistry
+import jakarta.annotation.PreDestroy
 import org.springframework.ai.model.openai.autoconfigure.OpenAiAutoConfigurationUtil
 import org.springframework.ai.model.openai.autoconfigure.OpenAiCommonProperties
 import org.springframework.ai.model.openai.autoconfigure.OpenAiConnectionDetails
 import org.springframework.ai.model.openai.autoconfigure.OpenAiResponsesChatProperties
-import org.springframework.ai.openai.responses.HostedTool
-import org.springframework.ai.openai.responses.OpenAiResponsesChatModel
-import org.springframework.ai.openai.responses.OpenAiResponsesMetadata
+import org.springframework.ai.openai.setup.OpenAiSetup
 import org.springframework.stereotype.Service
 import java.net.URI
 import java.net.URISyntaxException
@@ -24,61 +30,81 @@ class OpenAiWebSearch(
     commonProperties: OpenAiCommonProperties,
     responsesProperties: OpenAiResponsesChatProperties,
     private val clock: Clock = Clock.systemUTC(),
-) {
-    // Spring AI applies retries when it constructs the SDK client. A call override only sets the timeout.
-    private val client = run {
-        val connection = OpenAiAutoConfigurationUtil.resolveCommonProperties(connectionDetails, commonProperties, responsesProperties)
-        val options = responsesProperties.toOptions().mutate()
-            .model(connection.model)
-            .baseUrl(connection.baseUrl)
-            .apiKey(connection.apiKey)
-            .credential(connection.credential)
-            .organizationId(connection.organizationId)
-            .deploymentName(connection.microsoftDeploymentName)
-            .microsoftFoundry(connection.isMicrosoftFoundry)
-            .microsoftFoundryServiceVersion(connection.microsoftFoundryServiceVersion)
-            .proxy(connection.proxy)
-            .customHeaders(connection.customHeaders)
-            .timeout(TIMEOUT)
-            .maxRetries(0)
-            .hostedTools(HostedTool.WebSearch("low", emptyList()))
-            .toolChoice("required")
+) : AutoCloseable {
+    private val connection = OpenAiAutoConfigurationUtil.resolveCommonProperties(
+        connectionDetails, commonProperties, responsesProperties,
+    )
+    private val model = requireNotNull(connection.model) { "OpenAI Responses model is required for web search" }
+    private val client = OpenAiSetup.setupSyncClient(
+        connection.baseUrl, connection.apiKey, connection.credential, connection.microsoftDeploymentName,
+        connection.microsoftFoundryServiceVersion, connection.organizationId, connection.isMicrosoftFoundry,
+        false, connection.model, TIMEOUT, 0, connection.proxy, connection.customHeaders,
+        ObservationRegistry.NOOP, null, emptyList(),
+    )
+
+    @Sensitive
+    fun find(@Sensitive query: String): WebSearchEvidence? {
+        val input = EasyInputMessage.builder().role(EasyInputMessage.Role.USER).content(query).build()
+        val request = ResponseCreateParams.builder()
+            .model(model)
+            .instructions(SEARCH_INSTRUCTIONS)
+            .input(ResponseCreateParams.Input.ofResponse(listOf(ResponseInputItem.ofEasyInputMessage(input))))
+            .store(false)
+            .addTool(WebSearchTool.builder().type(WebSearchTool.Type.WEB_SEARCH)
+                .searchContextSize(WebSearchTool.SearchContextSize.LOW).build())
+            .toolChoice(ToolChoiceOptions.REQUIRED)
             .maxToolCalls(1)
             .build()
-        ChatClient.builder(OpenAiResponsesChatModel.builder().options(options).build()).build()
+        val response = client.responses().create(request)
+        if (response.status().orElse(null) != ResponseStatus.COMPLETED) return null
+        val output = response.output()
+        if (output.none { it.webSearchCall().orElse(null)?.status() == ResponseFunctionWebSearch.Status.COMPLETED }) {
+            return null
+        }
+        val content = output.mapNotNull { it.message().orElse(null) }.flatMap { it.content() }
+        if (content.any { it.refusal().isPresent }) return null
+        // Citation indices belong to each output_text part. Spring AI flattens annotations across parts.
+        val citedParts = content.mapNotNull { it.outputText().orElse(null) }.mapNotNull { part ->
+            val text = part.text()
+            val citations = part.annotations().mapNotNull { it.urlCitation().orElse(null) }
+                .mapNotNull { citation -> findSource(citation, text) }
+            if (citations.isEmpty() || text.isBlank()) null else text to citations
+        }
+        if (citedParts.isEmpty()) return null
+        val original = citedParts.joinToString("\n\n") { it.first.trim() }.take(MAX_EVIDENCE_CHARS)
+        val sources = citedParts.flatMap { it.second }
+            .groupBy(WebSearchSource::url)
+            .values.take(MAX_SOURCES)
+            .map { citations ->
+                val excerpts = citations.mapNotNull(WebSearchSource::excerpt).distinct()
+                citations.first().copy(excerpt = excerpts.takeIf(List<String>::isNotEmpty)
+                    ?.joinToString(" ")?.take(MAX_EVIDENCE_CHARS))
+            }
+        return WebSearchEvidence(original, sources, clock.instant())
     }
 
-    fun find(@Sensitive query: String): WebSearchEvidence? {
-        val generation = client.prompt()
-            .system(SEARCH_INSTRUCTIONS)
-            .user(query)
-            .call()
-            .chatResponse()
-            ?.result ?: return null
-        val metadata = generation.metadata
-        if (metadata.finishReasonCategory != FinishReasonCategory.COMPLETED) return null
-        val searches = metadata.get<List<Map<String, Any>>>(OpenAiResponsesMetadata.HOSTED_TOOL_CALLS).orEmpty()
-        if (searches.none { it["type"] == "web_search_call" && it["status"] == "completed" }) return null
-        val text = generation.output.text?.trim()?.take(MAX_EVIDENCE_CHARS)?.takeIf(String::isNotEmpty) ?: return null
-        val sources = metadata.get<List<Map<String, Any>>>(OpenAiResponsesMetadata.ANNOTATIONS).orEmpty()
-            .mapNotNull(::findSource)
-            .distinctBy(WebSearchSource::url)
-            .take(MAX_SOURCES)
-        if (sources.isEmpty()) return null
-        return WebSearchEvidence(text, sources, clock.instant())
-    }
+    @PreDestroy
+    override fun close() = client.close()
 
-    private fun findSource(annotation: Map<String, Any>): WebSearchSource? {
-        if (annotation["type"] != "url_citation") return null
-        val rawUrl = (annotation["url"] as? String)?.takeIf { it.length <= MAX_URL_CHARS } ?: return null
+    private fun findSource(annotation: ResponseOutputText.Annotation.UrlCitation, text: String): WebSearchSource? {
+        val rawUrl = annotation.url().takeIf { it.length <= MAX_URL_CHARS } ?: return null
         val url = try {
             URI(rawUrl)
         } catch (_: URISyntaxException) {
             return null
         }
         if (url.scheme?.lowercase() !in HTTP_SCHEMES || url.host == null || url.userInfo != null) return null
-        val title = (annotation["title"] as? String)?.trim()?.take(MAX_TITLE_CHARS)?.takeIf(String::isNotEmpty)
-        return WebSearchSource(title ?: url.host, url.toASCIIString())
+        val title = annotation.title().trim().take(MAX_TITLE_CHARS).takeIf(String::isNotEmpty)
+        val start = annotation.startIndex()
+        val end = annotation.endIndex()
+        val textLength = text.codePointCount(0, text.length)
+        val excerpt = if (start >= 0 && end > start && end <= textLength) {
+            text.substring(text.offsetByCodePoints(0, start.toInt()), text.offsetByCodePoints(0, end.toInt()))
+                .trim().take(MAX_EVIDENCE_CHARS).takeIf(String::isNotEmpty)
+        } else {
+            null
+        }
+        return WebSearchSource(title ?: url.host, url.toASCIIString(), excerpt)
     }
 
     companion object {

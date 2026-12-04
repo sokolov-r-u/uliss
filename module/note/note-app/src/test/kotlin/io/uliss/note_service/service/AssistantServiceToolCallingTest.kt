@@ -45,6 +45,8 @@ class AssistantServiceToolCallingTest {
         private val endless: Boolean = false,
         private val toolName: String = "searchNotes",
         private val answer: String? = null,
+        private val subsequentTools: List<String> = emptyList(),
+        private val failAfterAnswer: Boolean = false,
     ) : ChatModel {
         val prompts = mutableListOf<Prompt>()
 
@@ -55,20 +57,26 @@ class AssistantServiceToolCallingTest {
 
         override fun stream(prompt: Prompt): Flux<ChatResponse> {
             prompts += prompt
-            val toolResponse = prompt.instructions.filterIsInstance<ToolResponseMessage>().lastOrNull()
-            val message = if (toolResponse == null || endless) {
+            val toolResponses = prompt.instructions.filterIsInstance<ToolResponseMessage>()
+            val nextTool = if (toolResponses.isEmpty() || endless) toolName else subsequentTools.getOrNull(toolResponses.size - 1)
+            val message = if (nextTool != null) {
                 AssistantMessage.builder()
                     .content("")
                     .toolCalls(
                         listOf(
-                            AssistantMessage.ToolCall("call-1", "function", toolName, """{"query":"music"}"""),
+                            AssistantMessage.ToolCall("call-${prompts.size}", "function", nextTool, """{"query":"music"}"""),
                         ),
                     )
                     .build()
             } else {
-                AssistantMessage(answer ?: ("Seen: " + toolResponse.responses.single().responseData))
+                AssistantMessage(answer ?: ("Seen: " + toolResponses.last().responses.single().responseData))
             }
-            return Flux.just(ChatResponse(listOf(Generation(message))))
+            val response = Flux.just(ChatResponse(listOf(Generation(message))))
+            return if (nextTool == null && failAfterAnswer) {
+                response.concatWith(Flux.error(IllegalStateException("Provider stream interrupted")))
+            } else {
+                response
+            }
         }
     }
 
@@ -181,12 +189,12 @@ class AssistantServiceToolCallingTest {
     fun `web search runs inside the tool loop and cited sources become durable links`() {
         startTurn()
         val answer = "Satori came out in 1971 [1][web-source-1]."
-        val definitions = "\n\n[web-source-1]: <https://catalog.example/satori>\n"
+        val displayed = "Satori came out in 1971 [1](<https://catalog.example/satori>)."
         val webModel = SearchingModel(toolName = "searchWeb", answer = answer)
         val sources = listOf(WebSearchSource("Catalog", "https://catalog.example/satori"))
         val evidence = WebSearchEvidence("Satori came out in 1971.", sources, Instant.EPOCH)
         Mockito.`when`(webSearch.find("music")).thenReturn(evidence)
-        Mockito.`when`(chatTurnService.finishGenerationAttempt(userId, chatId, turnId, 1, answer + definitions, ChatTurnStatus.COMPLETE, evidence))
+        Mockito.`when`(chatTurnService.finishGenerationAttempt(userId, chatId, turnId, 1, displayed, ChatTurnStatus.COMPLETE, evidence))
             .thenReturn(true)
 
         StepVerifier.create(assistantService(webModel).streamReply(userId, chatId, turnId, "What music do I like?", { _, _, _ ->
@@ -195,8 +203,7 @@ class AssistantServiceToolCallingTest {
             .expectNext(
                 AssistantStreamEvent.Activity(AssistantActivity.SEARCHING_WEB),
                 AssistantStreamEvent.Activity(AssistantActivity.THINKING),
-                AssistantStreamEvent.AppendText(answer),
-                AssistantStreamEvent.AppendText(definitions),
+                AssistantStreamEvent.AppendText(displayed),
                 AssistantStreamEvent.GenerationCompleted,
             )
             .verifyComplete()
@@ -204,6 +211,50 @@ class AssistantServiceToolCallingTest {
         Mockito.verify(webSearch).find("music")
         val toolResponse = webModel.prompts.last().instructions.filterIsInstance<ToolResponseMessage>().last()
         assertTrue(toolResponse.responses.single().responseData.contains("Satori came out in 1971."))
-        Mockito.verify(chatTurnService).finishGenerationAttempt(userId, chatId, turnId, 1, answer + definitions, ChatTurnStatus.COMPLETE, evidence)
+        Mockito.verify(chatTurnService).finishGenerationAttempt(userId, chatId, turnId, 1, displayed, ChatTurnStatus.COMPLETE, evidence)
+    }
+
+    @Test
+    fun `notes rounds do not restore the web search budget`() {
+        startTurn()
+        val webModel = SearchingModel(toolName = "searchWeb", subsequentTools = listOf("searchNotes", "searchWeb"))
+        var notesCalls = 0
+        Mockito.`when`(chatTurnService.finishGenerationAttempt(
+            eqValue(userId), eqValue(chatId), eqValue(turnId), eqValue(1), anyValue(),
+            eqValue(ChatTurnStatus.COMPLETE), Mockito.isNull(),
+        )).thenReturn(true)
+
+        val reply = assistantService(webModel).streamReply(userId, chatId, turnId, "What music do I like?", { _, _, _ ->
+            notesCalls += 1
+            emptyList()
+        })
+        StepVerifier.create(reply.events.filter { it !is AssistantStreamEvent.Activity })
+            .assertNext { event -> assertTrue((event as AssistantStreamEvent.AppendText).text.contains("search limit")) }
+            .expectNext(AssistantStreamEvent.GenerationCompleted)
+            .verifyComplete()
+
+        Mockito.verify(webSearch).find("music")
+        assertEquals(1, notesCalls)
+        assertEquals(4, webModel.prompts.size)
+    }
+
+    @Test
+    fun `a reply interrupted after a web citation keeps its resolved link`() {
+        startTurn()
+        val webModel = SearchingModel(toolName = "searchWeb", answer = "Satori [1][web-source-1]", failAfterAnswer = true)
+        val displayed = "Satori [1](<https://catalog.example/satori>)"
+        val evidence = WebSearchEvidence(
+            "The album is Satori.", listOf(WebSearchSource("Catalog", "https://catalog.example/satori")), Instant.EPOCH,
+        )
+        Mockito.`when`(webSearch.find("music")).thenReturn(evidence)
+        Mockito.`when`(chatTurnService.finishGenerationAttempt(userId, chatId, turnId, 1, displayed, ChatTurnStatus.PARTIAL))
+            .thenReturn(true)
+
+        val reply = assistantService(webModel).streamReply(userId, chatId, turnId, "What music do I like?", { _, _, _ -> emptyList() })
+        StepVerifier.create(reply.events.filter { it !is AssistantStreamEvent.Activity })
+            .expectNext(AssistantStreamEvent.AppendText(displayed))
+            .verifyError(IllegalStateException::class.java)
+
+        Mockito.verify(chatTurnService).finishGenerationAttempt(userId, chatId, turnId, 1, displayed, ChatTurnStatus.PARTIAL)
     }
 }
