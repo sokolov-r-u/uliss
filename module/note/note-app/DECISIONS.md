@@ -1111,3 +1111,12 @@ one it replaces. Format: see the repository `AGENTS.md` ("Architecture decisions
 - **Consequences:** Disabling the flag stops new attempts from making metered web calls while leaving notes search
   and previously retrieved evidence available.
 - **Source:** Task `2026-12-04-chat-web-search.md`.
+
+## 2026-12-04 — Keep source URLs in the original cited reply
+
+- **Context:** This narrows the earlier decision to let follow-up replies cite saved evidence.
+- **Decision:** Render a clickable link while the lookup result is in memory. Persist factual excerpts, source titles,
+  and retrieval time without URLs. Remove generated web links from the model's copy of assistant history.
+- **Consequences:** The original reply keeps its links in chat history. Follow-ups can reuse the facts without a new
+  lookup and without generating another link. Previously saved evidence is stripped when used by the model.
+- **Source:** Task `2026-12-04-chat-web-search.md`.

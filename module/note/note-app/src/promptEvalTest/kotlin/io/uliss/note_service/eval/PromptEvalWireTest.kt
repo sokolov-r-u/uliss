@@ -102,7 +102,7 @@ class PromptEvalWireTest {
             """{"type":"function_call","id":"fc_test","call_id":"call_test","name":"searchWeb","arguments":"{\"query\":\"Маяк над водой дата релиза\"}","status":"completed"}"""
         )
         val firstAnswer = "Альбом вышел 13 мая 2004 года [1][web-source-1]."
-        val secondAnswer = "На лейбле «Берег» [1][web-source-1]."
+        val secondAnswer = "На лейбле «Берег»."
         val api = EvalApi.RESPONSES
         val replies = listOf(
             responsesStream("search", toolCall),
@@ -117,7 +117,10 @@ class PromptEvalWireTest {
             assertEquals(2, answers.size)
             assertEquals(listOf("Маяк над водой дата релиза"), answers.flatMap(EvalAnswer::webQueries))
             assertTrue(answers.first().webResults.single().contains("13 мая 2004 года"))
-            assertTrue(answers.all { it.text.contains("[1](<${source.url}>)") })
+            assertTrue(answers.first().text.contains("[1](<${source.url}>)"))
+            assertEquals(secondAnswer, answers.last().text)
+            assertTrue(requireNotNull(source.url) !in calls.last().second.path("input").toString())
+            assertTrue("[web-source-1]" !in calls.last().second.path("input").toString())
             assertTrue(calls.last().second.path("input").toString().contains("вышел 13 мая 2004 года на лейбле"))
             val evidenceItem = calls.last().second.path("input").single { it.toString().contains("Public web evidence") }
             assertEquals("assistant", evidenceItem.path("role").asString())

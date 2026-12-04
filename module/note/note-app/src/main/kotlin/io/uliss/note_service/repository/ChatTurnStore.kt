@@ -2,6 +2,7 @@ package io.uliss.note_service.repository
 
 import io.uliss.logging.annotation.Sensitive
 import io.uliss.note_service.dto.internal.WebSearchEvidence
+import io.uliss.note_service.util.WebSearchCitationText
 import io.uliss.note_service.model.projection.ChatTurn
 import io.uliss.note_service.model.projection.ChatTurnStatus
 import io.uliss.note_service.model.projection.RequestFingerprint
@@ -105,7 +106,8 @@ class ChatTurnStore(
             TRANSITION_TO_TERMINAL_SQL,
             { _, _ -> true },
             status.name,
-            webContext?.takeIf { status == ChatTurnStatus.COMPLETE }?.let(objectMapper::writeValueAsString),
+            webContext?.takeIf { status == ChatTurnStatus.COMPLETE }?.let(WebSearchCitationText::forHistory)
+                ?.let(objectMapper::writeValueAsString),
             turnId,
             userId,
             chatId,

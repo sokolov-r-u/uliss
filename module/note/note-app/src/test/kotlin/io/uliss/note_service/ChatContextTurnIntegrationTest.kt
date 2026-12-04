@@ -147,9 +147,9 @@ class ChatContextTurnIntegrationTest : NoteIntegrationTest() {
                 val webTool = Mockito.mockingDetails(requestSpec).invocations.last { it.method.name == "tools" }
                     .arguments.filterIsInstance<WebSearchTool>().single()
                 webTool.searchWeb("Satori original publisher")
-                text("I found a source for the album.")
+                text("I found a source for the album [1][web-source-1].")
             },
-            text("Atlantic [1][web-source-1]."),
+            text("Atlantic."),
             text("A different answer."),
             text("After summarizing."),
         )
@@ -158,11 +158,13 @@ class ChatContextTurnIntegrationTest : NoteIntegrationTest() {
         val firstReply = chatMessageRepository.findByChatIdOrderByCreatedAtAscIdAsc(chat.id).last()
         val firstTurnId = requireNotNull(firstReply.turnId)
         assertFalse(firstReply.content.contains(evidence.text))
+        assertTrue(firstReply.content.contains("[1](<https://catalog.example/satori>)"))
         send(userId, chat.id, "Which label was it?")
         val prompt = sentMessages[1].map(Message::getText)
         assertTrue(prompt[1].orEmpty().contains(evidence.text))
+        assertTrue(prompt.none { "https://catalog.example/satori" in it.orEmpty() || "[web-source-1]" in it.orEmpty() })
         val secondReply = chatMessageRepository.findByChatIdOrderByCreatedAtAscIdAsc(chat.id).last()
-        assertTrue(secondReply.content.contains("[1](<https://catalog.example/satori>)"))
+        assertEquals("Atlantic.", secondReply.content)
 
         send(userId, otherChat.id, "What is the label?")
         val filler = (1..8).map { message(chat, ChatMessageRole.USER, "Later message $it") }
@@ -170,7 +172,9 @@ class ChatContextTurnIntegrationTest : NoteIntegrationTest() {
         send(userId, chat.id, "What next?")
 
         assertTrue(sentMessages.drop(2).flatten().none { it.text.orEmpty().contains(evidence.text) })
-        assertEquals(evidence, chatTurnStore.findWebContexts(userId, chat.id, setOf(firstTurnId))[firstTurnId])
+        val savedEvidence = requireNotNull(chatTurnStore.findWebContexts(userId, chat.id, setOf(firstTurnId))[firstTurnId])
+        assertEquals(evidence.text, savedEvidence.text)
+        assertEquals(listOf(WebSearchSource("Album catalog", excerpt = evidence.text)), savedEvidence.sources)
         assertTrue(chatTurnStore.findWebContexts(UUID.randomUUID(), chat.id, setOf(firstTurnId)).isEmpty())
         Mockito.verify(openAiWebSearch).find("Satori original publisher")
     }

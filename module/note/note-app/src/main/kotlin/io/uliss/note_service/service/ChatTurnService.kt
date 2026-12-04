@@ -331,7 +331,7 @@ class ChatTurnService(
             contextProperties.overlapMessages,
             contextProperties.overlapMaxChars,
             webContext.mapValues { (_, evidence) -> evidence.text.length + 128 + evidence.sources.sumOf {
-                source -> source.title.length + source.url.length + (source.excerpt?.length ?: 0) + 40
+                source -> source.title.length + (source.url?.length ?: 0) + (source.excerpt?.length ?: 0) + 40
             } },
         ))
         return ChatTurnRequestResolution.StartGeneration(
