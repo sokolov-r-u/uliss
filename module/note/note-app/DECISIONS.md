@@ -1120,3 +1120,12 @@ one it replaces. Format: see the repository `AGENTS.md` ("Architecture decisions
 - **Consequences:** The original reply keeps its links in chat history. Follow-ups can reuse the facts without a new
   lookup and without generating another link. Previously saved evidence is stripped when used by the model.
 - **Source:** Task `2026-12-04-chat-web-search.md`.
+
+## 2026-12-04 — Delimit inserted chat and note prompt context
+
+- **Decision:** Preserve provider message roles for chat replies. Use XML-style delimiters for inserted reference
+  material and text transcripts in summary requests, indicating who wrote each transcript message. Escape markup
+  characters in inserted text and keep block boundaries on separate lines.
+- **Consequences:** Prompt formatting makes transcript and reference boundaries explicit without changing the note
+  output format or the diagnostic log configuration.
+- **Source:** Task `2026-12-04-chat-web-search.md`.

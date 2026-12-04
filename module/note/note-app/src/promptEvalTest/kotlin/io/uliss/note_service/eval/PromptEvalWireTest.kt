@@ -124,6 +124,10 @@ class PromptEvalWireTest {
             assertTrue(calls.last().second.path("input").toString().contains("вышел 13 мая 2004 года на лейбле"))
             val evidenceItem = calls.last().second.path("input").single { it.toString().contains("Public web evidence") }
             assertEquals("assistant", evidenceItem.path("role").asString())
+            assertTrue("<web_evidence>" in evidenceItem.toString())
+            assertTrue(calls.elementAt(1).second.path("input").any {
+                it.path("type").asString() == "function_call_output" && "<web_evidence>" in it.path("output").asString()
+            })
             assertEquals(3, calls.size)
         }
     }

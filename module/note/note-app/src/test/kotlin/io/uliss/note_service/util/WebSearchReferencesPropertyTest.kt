@@ -13,6 +13,23 @@ import kotlin.test.assertTrue
 
 class WebSearchReferencesPropertyTest {
     @Example
+    fun `the registered citation resolves without revealing its URL in the evidence block`() {
+        val url = "https://example.test/label"
+        val references = WebSearchReferences()
+        val evidence = WebSearchEvidence(
+            "Shore published it in 1971 [catalog]($url).",
+            listOf(WebSearchSource("Catalog <$url>", url)),
+            Instant.EPOCH,
+        )
+
+        val rendered = references.renderEvidence(evidence)
+
+        assertTrue("Shore published it in 1971" in rendered)
+        assertFalse(url in rendered)
+        assertEquals("[1](<$url>)", references.renderChunk("[1][web-source-1]") + references.finish())
+    }
+
+    @Example
     fun `saved evidence keeps its claim when an older excerpt contains only a citation link`() {
         val url = "https://example.test/label"
         val marker = "([example.test]($url))"

@@ -180,6 +180,25 @@ class ChatContextTurnIntegrationTest : NoteIntegrationTest() {
     }
 
     @Test
+    fun `web search is registered only for the targeted user`() {
+        val enabledUser = UUID.randomUUID()
+        val otherUser = UUID.randomUUID()
+        featureFlags.enableFor(FeatureFlagKeys.CHAT_WEB_SEARCH, enabledUser.toString())
+        val enabledChat = chatRepository.save(ChatEntity(enabledUser, "Targeted"))
+        val otherChat = chatRepository.save(ChatEntity(otherUser, "Default"))
+        provider(text("First answer"), text("Second answer"))
+
+        fun hasWebTool(): Boolean = Mockito.mockingDetails(requestSpec).invocations.last { it.method.name == "tools" }
+            .arguments.any { it is WebSearchTool }
+
+        send(enabledUser, enabledChat.id, "Check a public fact")
+        assertTrue(hasWebTool())
+        send(otherUser, otherChat.id, "Check a public fact")
+        assertFalse(hasWebTool())
+        Mockito.verifyNoInteractions(openAiWebSearch)
+    }
+
+    @Test
     fun `a retry after a summary covered the failed reply sends the notes and keeps the question`() {
         val userId = UUID.randomUUID()
         val chat = chatRepository.save(ChatEntity(userId, "Retry"))

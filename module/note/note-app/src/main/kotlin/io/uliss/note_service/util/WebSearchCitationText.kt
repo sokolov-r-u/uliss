@@ -29,7 +29,7 @@ internal object WebSearchCitationText {
         else -> excerpt
     }
 
-    private fun withoutWebUrls(text: String): String = webUrl.replace(webLink.replace(text) { match ->
+    fun withoutWebUrls(text: String): String = webUrl.replace(webLink.replace(text) { match ->
         match.groupValues[1].takeUnless { label -> label.all(Char::isDigit) }.orEmpty()
     }, "").trim()
 

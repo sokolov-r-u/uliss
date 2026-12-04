@@ -80,7 +80,7 @@ class NoteSummaryUpdateRequestedHandlerTest {
         assertEquals(payload.noteId, search.arguments[4])
         val userPrompt = Mockito.mockingDetails(requestSpec).invocations.single { it.method.name == "user" }
             .arguments[0] as String
-        assertTrue(userPrompt.contains("EXISTING NOTE (already written; do not repeat):\nTitle: Trip\nFly to Rome."))
+        assertTrue(userPrompt.contains("<existing_note>\nTitle: Trip\nFly to Rome.\n</existing_note>"))
         assertTrue(userPrompt.contains("Constellations: none\nParent notes: \"Italy\""))
         val systemPrompt = Mockito.mockingDetails(requestSpec).invocations.single { it.method.name == "system" }
             .arguments[0] as String
