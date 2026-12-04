@@ -20,6 +20,7 @@ object ChatHistoryWindow {
         currentTurnId: UUID,
         overlapMessages: Int,
         overlapMaxChars: Int,
+        webContextChars: Map<UUID, Int> = emptyMap(),
     ): ChatHistorySelection? {
         val boundaryIndex = history.indexOfFirst { it.id == boundaryMessageId }
         if (boundaryIndex < 0) return null
@@ -27,7 +28,13 @@ object ChatHistoryWindow {
             .filterNot { it.value.isEmptyAssistantReply() }
             .partition { it.index <= boundaryIndex && !it.value.isQuestionOf(currentTurnId) }
         var overlap = before.map { it.value }.takeLast(overlapMessages)
-        while (overlap.sumOf { it.content.length } > overlapMaxChars) overlap = overlap.drop(1)
+        while (overlap.sumOf { message ->
+            message.content.length + if (message.role == ChatMessageRole.ASSISTANT) {
+                webContextChars[message.turnId] ?: 0
+            } else {
+                0
+            }
+        } > overlapMaxChars) overlap = overlap.drop(1)
         return ChatHistorySelection(overlap + after.map { it.value }, overlap.size, before.size - overlap.size)
     }
 

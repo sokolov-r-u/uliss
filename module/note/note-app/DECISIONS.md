@@ -1086,3 +1086,11 @@ one it replaces. Format: see the repository `AGENTS.md` ("Architecture decisions
 - **Consequences:** Separate tool rounds cannot reset the search budget. The main conversation is kept out of the
   search request. Spring AI 2.1 applies SDK retries at model construction, so search has its own SDK client.
 - **Source:** Task `2026-12-04-chat-web-search.md`.
+
+## 2026-12-04 — Store public evidence with its chat turn
+
+- **Decision:** Save bounded web evidence in the owning turn after a successful fenced completion. Include it beside
+  the turn's messages in the ordinary chat history window and charge it against that window's character budget.
+- **Consequences:** Follow-up questions can cite saved evidence. The browser and summary worker continue to receive
+  ordinary chat messages. The summary boundary limits what the chat model receives without deleting saved evidence.
+- **Source:** Task `2026-12-04-chat-web-search.md`.

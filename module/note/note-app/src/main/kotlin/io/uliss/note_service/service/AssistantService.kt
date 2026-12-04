@@ -7,6 +7,7 @@ import io.uliss.note_service.dto.internal.ChatContext
 import io.uliss.note_service.dto.internal.ChatHistoryCut
 import io.uliss.note_service.dto.internal.ChatTurnRequestResolution
 import io.uliss.note_service.dto.internal.UserBackground
+import io.uliss.note_service.dto.internal.WebSearchEvidence
 import io.uliss.note_service.model.projection.ChatTurnStatus
 import io.uliss.note_service.service.output.AssistantReplyStream
 import io.uliss.note_service.service.tool.NoteSearch
@@ -147,6 +148,7 @@ class AssistantService(
         var finishReason = FinishReasonCategory.UNSPECIFIED
         var providerStatus: String? = null
         var completedRefusal: String? = null
+        var newWebContext: WebSearchEvidence? = null
         var finalizedStatus: ChatTurnStatus? = null
         Flux.usingWhen(
             Mono.fromSupplier { StringBuilder() },
@@ -173,9 +175,12 @@ class AssistantService(
                     keepLease = { chatTurnService.extendLease(resolution.turn) },
                     onSearchStarted = {},
                     onSearchFinished = {},
-                    renderEvidence = references::renderEvidence,
+                    renderEvidence = { evidence ->
+                        newWebContext = evidence
+                        references.renderEvidence(evidence)
+                    },
                 )
-                val text = streamProviderResponses(resolution, userBackground, notesTool, webTool)
+                val text = streamProviderResponses(resolution, userBackground, notesTool, webTool, references)
                     .handle<String> { response, sink ->
                         val generation = response.result ?: return@handle
                         val reason = generation.metadata.finishReasonCategory
@@ -219,9 +224,10 @@ class AssistantService(
 
                     FinishReasonCategory.COMPLETED, FinishReasonCategory.UNSPECIFIED -> ChatTurnStatus.COMPLETE
                 }
-                persistAssistantResult(resolution, reply, status).doOnNext { saved ->
-                    if (saved) finalizedStatus = status
-                }
+                persistAssistantResult(resolution, reply, status, newWebContext?.takeIf { status == ChatTurnStatus.COMPLETE })
+                    .doOnNext { saved ->
+                        if (saved) finalizedStatus = status
+                    }
             },
             { reply, ex ->
                 log.error(
@@ -256,10 +262,11 @@ class AssistantService(
         userBackground: UserBackground?,
         notesSearchTool: NotesSearchTool,
         webSearchTool: WebSearchTool,
+        references: WebSearchReferences,
     ): Flux<ChatResponse> = Flux.defer {
         val chatId = resolution.turn.chatId
         val cut = resolution.cut
-        val messages = ChatPrompts.replyMessages(userBackground, cut?.notes, resolution.history)
+        val messages = ChatPrompts.replyMessages(userBackground, cut?.notes, resolution.history, resolution.webContext, references)
         logContext(chatId, cut, messages.count { it.messageType != MessageType.SYSTEM })
         chatClient.prompt()
             .system(ChatPrompts.CHAT_SYSTEM_PROMPT_WITH_WEB)
@@ -304,6 +311,7 @@ class AssistantService(
         resolution: ChatTurnRequestResolution.StartGeneration,
         content: StringBuilder,
         status: ChatTurnStatus,
+        webContext: WebSearchEvidence? = null,
     ): Mono<Boolean> = Mono.fromCallable {
         chatTurnService.finishGenerationAttempt(
             userId = resolution.turn.userId,
@@ -312,6 +320,7 @@ class AssistantService(
             attempt = resolution.turn.attempt,
             content = content.toString(),
             status = status,
+            webContext = webContext,
         ).also { saved ->
             if (!saved) {
                 log.info(

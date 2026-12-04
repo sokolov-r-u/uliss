@@ -4,6 +4,7 @@ import io.uliss.note_service.dto.internal.ChatSummaryContext
 import io.uliss.note_service.dto.internal.NotePlaceDescription
 import io.uliss.note_service.dto.internal.ChatContextNote
 import io.uliss.note_service.dto.internal.UserBackground
+import io.uliss.note_service.dto.internal.WebSearchEvidence
 import io.uliss.note_service.model.ChatMessageEntity
 import io.uliss.note_service.model.ChatMessageRole
 import io.uliss.note_service.model.NoteEntity
@@ -14,20 +15,26 @@ import org.springframework.ai.chat.messages.SystemMessage
 import org.springframework.ai.chat.messages.UserMessage
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
+import java.util.UUID
 
 object ChatPrompts {
     fun replyMessages(
         background: UserBackground?,
         notes: List<ChatContextNote>?,
         history: List<ChatMessageEntity>,
+        webContext: Map<UUID, WebSearchEvidence> = emptyMap(),
+        references: WebSearchReferences = WebSearchReferences(),
     ): List<Message> = buildList {
         background?.let { add(SystemMessage(userBackgroundMessage(it))) }
         notes?.let { add(SystemMessage(chatNotesMessage(it))) }
         history.filterNot(ChatMessageEntity::isEmptyAssistantReply).forEach { message ->
-            add(when (message.role) {
-                ChatMessageRole.USER -> UserMessage(message.content)
-                ChatMessageRole.ASSISTANT -> AssistantMessage(message.content)
-            })
+            when (message.role) {
+                ChatMessageRole.USER -> add(UserMessage(message.content))
+                ChatMessageRole.ASSISTANT -> {
+                    message.turnId?.let(webContext::get)?.let { add(SystemMessage(references.renderEvidence(it))) }
+                    add(AssistantMessage(message.content))
+                }
+            }
         }
     }
 

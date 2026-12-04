@@ -174,6 +174,7 @@ Indexes:
 | `created_at` | `timestamp with time zone` | no |  |  |
 | `updated_at` | `timestamp with time zone` | no |  |  |
 | `version` | `bigint` | yes |  |  |
+| `web_context` | `jsonb` | yes |  |  |
 
 Constraints:
 

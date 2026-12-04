@@ -1,19 +1,25 @@
 package io.uliss.note_service.repository
 
+import io.uliss.logging.annotation.Sensitive
+import io.uliss.note_service.dto.internal.WebSearchEvidence
 import io.uliss.note_service.model.projection.ChatTurn
 import io.uliss.note_service.model.projection.ChatTurnStatus
 import io.uliss.note_service.model.projection.RequestFingerprint
 import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate
 import org.springframework.stereotype.Repository
 import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
+import tools.jackson.databind.ObjectMapper
 import java.sql.ResultSet
 import java.util.UUID
 
 @Repository
 class ChatTurnStore(
     private val jdbcTemplate: JdbcTemplate,
+    private val objectMapper: ObjectMapper,
 ) {
+    private val namedJdbcTemplate = NamedParameterJdbcTemplate(jdbcTemplate)
 
     /** Serializes short turn reservations for one owned chat; no provider call holds this lock. */
     @Transactional(propagation = Propagation.MANDATORY)
@@ -92,18 +98,33 @@ class ChatTurnStore(
         chatId: UUID,
         attempt: Int,
         status: ChatTurnStatus,
+        @Sensitive webContext: WebSearchEvidence? = null,
     ): Boolean {
         require(status != ChatTurnStatus.GENERATING) { "terminal status required" }
         return jdbcTemplate.query(
             TRANSITION_TO_TERMINAL_SQL,
             { _, _ -> true },
             status.name,
+            webContext?.takeIf { status == ChatTurnStatus.COMPLETE }?.let(objectMapper::writeValueAsString),
             turnId,
             userId,
             chatId,
             attempt,
             ChatTurnStatus.GENERATING.name,
         ).isNotEmpty()
+    }
+
+    fun findWebContexts(userId: UUID, chatId: UUID, turnIds: Set<UUID>): Map<UUID, WebSearchEvidence> {
+        if (turnIds.isEmpty()) return emptyMap()
+        return namedJdbcTemplate.query(
+            """SELECT id, web_context FROM note.chat_turn
+                WHERE user_id = :userId AND chat_id = :chatId AND id IN (:turnIds) AND web_context IS NOT NULL""",
+            mapOf("userId" to userId, "chatId" to chatId, "turnIds" to turnIds),
+            { row, _ ->
+                row.getObject("id", UUID::class.java) to
+                    objectMapper.readValue(row.getString("web_context"), WebSearchEvidence::class.java)
+            },
+        ).toMap()
     }
 
     /** Pushes the lease of a still-generating [attempt] to at least `now + leaseMillis`; never shortens it. */
@@ -252,7 +273,7 @@ class ChatTurnStore(
 
         const val TRANSITION_TO_TERMINAL_SQL = """
             UPDATE note.chat_turn
-            SET status = ?, lease_until = NULL, updated_at = CURRENT_TIMESTAMP,
+            SET status = ?, web_context = CAST(? AS jsonb), lease_until = NULL, updated_at = CURRENT_TIMESTAMP,
                 version = COALESCE(version, 0) + 1
             WHERE id = ? AND user_id = ? AND chat_id = ? AND attempt = ? AND status = ?
             RETURNING id

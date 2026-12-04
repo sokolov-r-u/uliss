@@ -155,7 +155,7 @@ class ChatReplyRetryIntegrationTest : NoteIntegrationTest() {
             contentType = MediaType.APPLICATION_JSON
             content = """{"content":"Question"}"""
         }.asyncDispatch().andExpect {
-            content { string(Matchers.containsString("event:error\ndata:PARTIAL")) }
+            content { string(Matchers.containsString("event:error\ndata: PARTIAL")) }
         }.andReturn().response
         val turnId = UUID.fromString(response.getHeader("Chat-Turn-Id"))
         val partial = reply(turnId)

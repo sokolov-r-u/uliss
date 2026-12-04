@@ -3,10 +3,12 @@ package io.uliss.note_service.service
 import io.uliss.database.utils.generateId
 import io.uliss.exception.common.InternalException
 import io.uliss.exception.common.NotFoundException
+import io.uliss.logging.annotation.Sensitive
 import io.uliss.logging.logger.AppLogger
 import io.uliss.note_service.dto.internal.ChatContext
 import io.uliss.note_service.dto.internal.ChatHistoryCut
 import io.uliss.note_service.dto.internal.ChatTurnRequestResolution
+import io.uliss.note_service.dto.internal.WebSearchEvidence
 import io.uliss.note_service.exception.ChatReplyNotRetryableException
 import io.uliss.note_service.exception.ChatTailLimitException
 import io.uliss.note_service.exception.ChatTurnAlreadyGeneratingException
@@ -181,11 +183,12 @@ class ChatTurnService(
         attempt: Int,
         content: String,
         status: ChatTurnStatus,
+        @Sensitive webContext: WebSearchEvidence? = null,
     ): Boolean {
         require(status in TERMINAL_GENERATION_STATUSES) {
             "generation must finish as COMPLETE, PARTIAL, or FAILED"
         }
-        val transitioned = chatTurnStore.transitionToTerminal(turnId, userId, chatId, attempt, status)
+        val transitioned = chatTurnStore.transitionToTerminal(turnId, userId, chatId, attempt, status, webContext)
         if (!transitioned) return false
 
         chatMessageRepository.save(
@@ -304,24 +307,44 @@ class ChatTurnService(
         history: List<ChatMessageEntity>,
         context: () -> ChatContext?,
     ): ChatTurnRequestResolution.StartGeneration {
-        val notes = context() ?: return ChatTurnRequestResolution.StartGeneration(turn, history)
-        val selection = ChatHistoryWindow.selectAfterBoundary(
+        val notes = context()
+        if (notes == null) return ChatTurnRequestResolution.StartGeneration(turn, history, webContext = findWebContexts(turn, history))
+        val candidateWindow = ChatHistoryWindow.selectAfterBoundary(
             history,
             notes.boundaryMessageId,
             turn.id,
             contextProperties.overlapMessages,
             contextProperties.overlapMaxChars,
         )
-        if (selection == null) {
+        if (candidateWindow == null) {
             log.warn(
                 "chat=${turn.chatId} boundary=${notes.boundaryMessageId} is not among its messages; sending the whole history",
                 "startGeneration",
             )
-            return ChatTurnRequestResolution.StartGeneration(turn, history)
+            return ChatTurnRequestResolution.StartGeneration(turn, history, webContext = findWebContexts(turn, history))
         }
+        val webContext = findWebContexts(turn, candidateWindow.messages)
+        val selection = if (webContext.isEmpty()) candidateWindow else checkNotNull(ChatHistoryWindow.selectAfterBoundary(
+            history,
+            notes.boundaryMessageId,
+            turn.id,
+            contextProperties.overlapMessages,
+            contextProperties.overlapMaxChars,
+            webContext.mapValues { (_, evidence) -> evidence.text.length + 128 + evidence.sources.sumOf {
+                source -> source.title.length + source.url.length + 40
+            } },
+        ))
         return ChatTurnRequestResolution.StartGeneration(
-            turn, selection.messages, ChatHistoryCut(notes.notes, selection.overlap, selection.skipped),
+            turn,
+            selection.messages,
+            ChatHistoryCut(notes.notes, selection.overlap, selection.skipped),
+            webContext,
         )
+    }
+
+    private fun findWebContexts(turn: ChatTurn, history: List<ChatMessageEntity>): Map<UUID, WebSearchEvidence> {
+        val turnIds = history.asSequence().filter { it.role == ChatMessageRole.ASSISTANT }.mapNotNull { it.turnId }.toSet()
+        return chatTurnStore.findWebContexts(turn.userId, turn.chatId, turnIds)
     }
 
     private fun reserveNewTurn(

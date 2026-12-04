@@ -95,7 +95,7 @@ class AssistantServiceToolCallingTest {
         Mockito.`when`(
             chatTurnService.finishGenerationAttempt(
                 eqValue(userId), eqValue(chatId), eqValue(turnId), eqValue(1),
-                anyValue(), eqValue(ChatTurnStatus.FAILED),
+                anyValue(), eqValue(ChatTurnStatus.FAILED), Mockito.isNull(),
             ),
         ).thenReturn(true)
         var searches = 0
@@ -138,7 +138,7 @@ class AssistantServiceToolCallingTest {
         Mockito.`when`(
             chatTurnService.finishGenerationAttempt(
                 eqValue(userId), eqValue(chatId), eqValue(turnId), eqValue(1),
-                anyValue(), eqValue(ChatTurnStatus.COMPLETE),
+                anyValue(), eqValue(ChatTurnStatus.COMPLETE), Mockito.isNull(),
             ),
         ).thenReturn(true)
         val searches = mutableListOf<Triple<String, Int, Double>>()
@@ -172,7 +172,7 @@ class AssistantServiceToolCallingTest {
         val saved = captorFor<String>(String::class.java)
         Mockito.verify(chatTurnService).finishGenerationAttempt(
             eqValue(userId), eqValue(chatId), eqValue(turnId), eqValue(1),
-            saved.captureValue(), eqValue(ChatTurnStatus.COMPLETE),
+            saved.captureValue(), eqValue(ChatTurnStatus.COMPLETE), Mockito.isNull(),
         )
         assertTrue(saved.value.startsWith("Seen: "))
     }
@@ -184,8 +184,9 @@ class AssistantServiceToolCallingTest {
         val definitions = "\n\n[web-source-1]: <https://catalog.example/satori>\n"
         val webModel = SearchingModel(toolName = "searchWeb", answer = answer)
         val sources = listOf(WebSearchSource("Catalog", "https://catalog.example/satori"))
-        Mockito.`when`(webSearch.find("music")).thenReturn(WebSearchEvidence("Satori came out in 1971.", sources, Instant.EPOCH))
-        Mockito.`when`(chatTurnService.finishGenerationAttempt(userId, chatId, turnId, 1, answer + definitions, ChatTurnStatus.COMPLETE))
+        val evidence = WebSearchEvidence("Satori came out in 1971.", sources, Instant.EPOCH)
+        Mockito.`when`(webSearch.find("music")).thenReturn(evidence)
+        Mockito.`when`(chatTurnService.finishGenerationAttempt(userId, chatId, turnId, 1, answer + definitions, ChatTurnStatus.COMPLETE, evidence))
             .thenReturn(true)
 
         StepVerifier.create(assistantService(webModel).streamReply(userId, chatId, turnId, "What music do I like?", { _, _, _ ->
@@ -201,6 +202,6 @@ class AssistantServiceToolCallingTest {
         Mockito.verify(webSearch).find("music")
         val toolResponse = webModel.prompts.last().instructions.filterIsInstance<ToolResponseMessage>().last()
         assertTrue(toolResponse.responses.single().responseData.contains("Satori came out in 1971."))
-        Mockito.verify(chatTurnService).finishGenerationAttempt(userId, chatId, turnId, 1, answer + definitions, ChatTurnStatus.COMPLETE)
+        Mockito.verify(chatTurnService).finishGenerationAttempt(userId, chatId, turnId, 1, answer + definitions, ChatTurnStatus.COMPLETE, evidence)
     }
 }

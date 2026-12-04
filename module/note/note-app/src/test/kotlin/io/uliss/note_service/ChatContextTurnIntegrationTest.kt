@@ -1,5 +1,7 @@
 package io.uliss.note_service
 
+import io.uliss.note_service.dto.internal.WebSearchEvidence
+import io.uliss.note_service.dto.internal.WebSearchSource
 import io.uliss.note_service.model.ChatEntity
 import io.uliss.note_service.model.ChatMessageEntity
 import io.uliss.note_service.model.ChatMessageRole
@@ -12,7 +14,9 @@ import io.uliss.note_service.model.NoteStatus
 import io.uliss.note_service.repository.ChatMessageRepository
 import io.uliss.note_service.repository.ChatNoteRepository
 import io.uliss.note_service.repository.ChatRepository
+import io.uliss.note_service.repository.ChatTurnStore
 import io.uliss.note_service.repository.NoteRepository
+import io.uliss.note_service.service.tool.WebSearchTool
 import io.uliss.note_service.util.ChatPrompts
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito
@@ -30,8 +34,10 @@ import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequ
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.post
 import reactor.core.publisher.Flux
+import java.time.Instant
 import java.util.UUID
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
@@ -51,6 +57,9 @@ class ChatContextTurnIntegrationTest : NoteIntegrationTest() {
 
     @Autowired
     lateinit var noteRepository: NoteRepository
+
+    @Autowired
+    lateinit var chatTurnStore: ChatTurnStore
 
     private val requestSpec = Mockito.mock(ChatClient.ChatClientRequestSpec::class.java)
     private val sentMessages = mutableListOf<List<Message>>()
@@ -116,6 +125,50 @@ class ChatContextTurnIntegrationTest : NoteIntegrationTest() {
         val messages = sentMessages.single()
         assertTrue(messages.none { it is SystemMessage })
         assertEquals(early.map { it.content } + "Tell me more", messages.map { (it as AbstractMessage).text })
+    }
+
+    @Test
+    fun `a follow up uses saved web evidence from its own history without exposing it in chat history`() {
+        val userId = UUID.randomUUID()
+        val chat = chatRepository.save(ChatEntity(userId, "Satori"))
+        val otherChat = chatRepository.save(ChatEntity(userId, "Different chat"))
+        val evidence = WebSearchEvidence(
+            "The original publisher was Atlantic.",
+            listOf(WebSearchSource("Album catalog", "https://catalog.example/satori")),
+            Instant.EPOCH,
+        )
+        Mockito.`when`(openAiWebSearch.find("Satori original publisher")).thenReturn(evidence)
+        provider(
+            Flux.defer {
+                val webTool = Mockito.mockingDetails(requestSpec).invocations.last { it.method.name == "tools" }
+                    .arguments.filterIsInstance<WebSearchTool>().single()
+                webTool.searchWeb("Satori original publisher")
+                text("I found a source for the album.")
+            },
+            text("Atlantic [1][web-source-1]."),
+            text("A different answer."),
+            text("After summarizing."),
+        )
+
+        send(userId, chat.id, "Find the record label.")
+        val firstReply = chatMessageRepository.findByChatIdOrderByCreatedAtAscIdAsc(chat.id).last()
+        val firstTurnId = requireNotNull(firstReply.turnId)
+        assertFalse(firstReply.content.contains(evidence.text))
+        send(userId, chat.id, "Which label was it?")
+        val prompt = sentMessages[1].map(Message::getText)
+        assertTrue(prompt[1].orEmpty().contains(evidence.text))
+        val secondReply = chatMessageRepository.findByChatIdOrderByCreatedAtAscIdAsc(chat.id).last()
+        assertTrue(secondReply.content.contains("[web-source-1]: <https://catalog.example/satori>"))
+
+        send(userId, otherChat.id, "What is the label?")
+        val filler = (1..8).map { message(chat, ChatMessageRole.USER, "Later message $it") }
+        linkNote(chat, "Main", "Summary body.", filler.last().id, main = true)
+        send(userId, chat.id, "What next?")
+
+        assertTrue(sentMessages.drop(2).flatten().none { it.text.orEmpty().contains(evidence.text) })
+        assertEquals(evidence, chatTurnStore.findWebContexts(userId, chat.id, setOf(firstTurnId))[firstTurnId])
+        assertTrue(chatTurnStore.findWebContexts(UUID.randomUUID(), chat.id, setOf(firstTurnId)).isEmpty())
+        Mockito.verify(openAiWebSearch).find("Satori original publisher")
     }
 
     @Test

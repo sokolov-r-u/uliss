@@ -89,9 +89,10 @@ interface ChatMessageRepository : CrudRepository<ChatMessageEntity, UUID> {
 
     @Query(
         value = """
-            SELECT COALESCE(SUM(char_length(content)), 0)
-            FROM note.chat_message
-            WHERE chat_id = :chatId
+            SELECT COALESCE(SUM(char_length(message_row.content) + COALESCE(char_length(turn.web_context::text) + 128, 0)), 0)
+            FROM note.chat_message message_row
+            LEFT JOIN note.chat_turn turn ON turn.id = message_row.turn_id AND message_row.role = 'ASSISTANT'
+            WHERE message_row.chat_id = :chatId
         """,
         nativeQuery = true,
     )
@@ -100,8 +101,9 @@ interface ChatMessageRepository : CrudRepository<ChatMessageEntity, UUID> {
     /** Characters of the messages after [afterMessageId]; 0 when it is not a message of the chat. */
     @Query(
         value = """
-            SELECT COALESCE(SUM(char_length(message_row.content)), 0)
+            SELECT COALESCE(SUM(char_length(message_row.content) + COALESCE(char_length(turn.web_context::text) + 128, 0)), 0)
             FROM note.chat_message message_row
+            LEFT JOIN note.chat_turn turn ON turn.id = message_row.turn_id AND message_row.role = 'ASSISTANT'
             JOIN note.chat_message after_row
               ON after_row.id = :afterMessageId
              AND after_row.chat_id = :chatId
