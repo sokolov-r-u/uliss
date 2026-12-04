@@ -193,6 +193,8 @@ class AssistantServiceToolCallingTest {
             error("Unexpected notes search")
         }).events)
             .expectNext(
+                AssistantStreamEvent.Activity(AssistantActivity.SEARCHING_WEB),
+                AssistantStreamEvent.Activity(AssistantActivity.THINKING),
                 AssistantStreamEvent.AppendText(answer),
                 AssistantStreamEvent.AppendText(definitions),
                 AssistantStreamEvent.GenerationCompleted,

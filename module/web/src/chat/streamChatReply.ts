@@ -11,13 +11,13 @@ import {parseSseStream, type SseEvent} from '../lib/sse'
 
 export type StreamOutcome = 'done' | 'error' | 'pending'
 
-/** What the assistant is doing before its reply text starts (`activity` event). */
-export type ChatActivity = 'THINKING' | 'SEARCHING_NOTES'
+const CHAT_ACTIVITIES = ['THINKING', 'SEARCHING_NOTES', 'SEARCHING_WEB'] as const
 
-const CHAT_ACTIVITIES: readonly string[] = ['THINKING', 'SEARCHING_NOTES'] satisfies ChatActivity[]
+/** What the assistant is doing while its reply streams (`activity` event). */
+export type ChatActivity = typeof CHAT_ACTIVITIES[number]
 
 function isChatActivity(value: string): value is ChatActivity {
-    return CHAT_ACTIVITIES.includes(value)
+    return CHAT_ACTIVITIES.some(activity => activity === value)
 }
 
 type StreamOptions = {

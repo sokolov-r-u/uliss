@@ -98,8 +98,9 @@ at `hasMore=false`, and route changes abort stale requests. The top of the threa
 and beginning-of-conversation states.
 
 On send, `ChatPage` adds optimistic user and assistant entries and streams tokens. Until the reply's first text, the
-assistant entry shows the design system's `PendingStatus`: `thinking…`, or `searching notes…` while the `activity`
-event says the assistant is searching the user's notes; unknown activity values are ignored. Send stays locked through persistence
+assistant entry shows the design system's `PendingStatus`: `thinking…`, `searching notes…`, or
+`searching the web…` according to the latest `activity` event. Web-search activity stays visible below text that has
+already streamed. Unknown activity values are ignored. Send stays locked through persistence
 reconciliation; Stop aborts the stream and polls for the corresponding `PARTIAL` or `FAILED` assistant reply for up to
 15 seconds. A trailing persisted user message is reconciled after refresh as well. Persisted `COMPLETE`, `PARTIAL`, and
 `FAILED` statuses remain authoritative. Reconciliation refreshes the latest page, replaces overlapping persisted rows,

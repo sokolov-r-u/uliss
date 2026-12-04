@@ -173,8 +173,12 @@ class AssistantService(
                     chatId = resolution.turn.chatId,
                     search = webSearch::find,
                     keepLease = { chatTurnService.extendLease(resolution.turn) },
-                    onSearchStarted = {},
-                    onSearchFinished = {},
+                    onSearchStarted = {
+                        activities.tryEmitNext(AssistantStreamEvent.Activity(AssistantActivity.SEARCHING_WEB))
+                    },
+                    onSearchFinished = {
+                        activities.tryEmitNext(AssistantStreamEvent.Activity(AssistantActivity.THINKING))
+                    },
                     renderEvidence = { evidence ->
                         newWebContext = evidence
                         references.renderEvidence(evidence)

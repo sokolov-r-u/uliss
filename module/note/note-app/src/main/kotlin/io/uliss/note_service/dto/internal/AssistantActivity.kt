@@ -4,4 +4,5 @@ package io.uliss.note_service.dto.internal
 enum class AssistantActivity {
     THINKING,
     SEARCHING_NOTES,
+    SEARCHING_WEB,
 }
