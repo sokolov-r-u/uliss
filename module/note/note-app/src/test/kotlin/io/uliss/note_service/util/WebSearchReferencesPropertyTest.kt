@@ -3,12 +3,32 @@ package io.uliss.note_service.util
 import io.uliss.note_service.dto.internal.WebSearchEvidence
 import io.uliss.note_service.dto.internal.WebSearchSource
 import net.jqwik.api.ForAll
+import net.jqwik.api.Example
 import net.jqwik.api.Property
 import net.jqwik.api.constraints.IntRange
 import java.time.Instant
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class WebSearchReferencesPropertyTest {
+    @Example
+    fun `saved evidence keeps its claim when an older excerpt contains only a citation link`() {
+        val url = "https://example.test/label"
+        val marker = "([example.test]($url))"
+        val claim = "The original release was distributed by Shore Records."
+        val secondClaim = "Shore Records also distributed the first reissue."
+        val evidence = WebSearchEvidence(
+            "$claim $marker $secondClaim $marker", listOf(WebSearchSource("Catalog", url, "$marker $marker")), Instant.EPOCH,
+        )
+
+        val rendered = WebSearchReferences().renderEvidence(evidence)
+
+        assertTrue(rendered.contains("[1][web-source-1] — Catalog\n$claim"))
+        assertTrue(rendered.contains(secondClaim))
+        assertFalse(rendered.contains(marker))
+    }
+
     @Property
     fun `an annotated citation always resolves to its server URL across streamed chunk boundaries`(
         @ForAll @IntRange(min = 1, max = 72) chunkSize: Int,

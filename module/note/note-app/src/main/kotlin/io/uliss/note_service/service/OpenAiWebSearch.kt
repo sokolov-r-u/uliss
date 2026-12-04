@@ -11,6 +11,7 @@ import com.openai.models.responses.WebSearchTool
 import io.uliss.logging.annotation.Sensitive
 import io.uliss.note_service.dto.internal.WebSearchEvidence
 import io.uliss.note_service.dto.internal.WebSearchSource
+import io.uliss.note_service.util.WebSearchCitationText
 import io.micrometer.observation.ObservationRegistry
 import jakarta.annotation.PreDestroy
 import org.springframework.ai.model.openai.autoconfigure.OpenAiAutoConfigurationUtil
@@ -99,8 +100,15 @@ class OpenAiWebSearch(
         val end = annotation.endIndex()
         val textLength = text.codePointCount(0, text.length)
         val excerpt = if (start >= 0 && end > start && end <= textLength) {
-            text.substring(text.offsetByCodePoints(0, start.toInt()), text.offsetByCodePoints(0, end.toInt()))
-                .trim().take(MAX_EVIDENCE_CHARS).takeIf(String::isNotEmpty)
+            val startOffset = text.offsetByCodePoints(0, start.toInt())
+            val endOffset = text.offsetByCodePoints(0, end.toInt())
+            val range = text.substring(startOffset, endOffset).trim()
+            val claim = if (WebSearchCitationText.isLinkOnly(range, rawUrl)) {
+                WebSearchCitationText.findPrecedingClaim(text.substring(0, startOffset))
+            } else {
+                range
+            }
+            claim?.take(MAX_EVIDENCE_CHARS)?.takeIf(String::isNotEmpty)
         } else {
             null
         }

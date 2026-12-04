@@ -127,6 +127,10 @@ object ChatPrompts {
 
     val CHAT_SYSTEM_PROMPT_WITH_WEB: String = CHAT_SYSTEM_PROMPT + "\n\n" + """
         Public web search:
+        - A statement about what the user likes, dislikes, or remembers is about their experience. Do not search
+          the web just because it mentions an unfamiliar public subject. If the user says they like one of a band's
+          songs but does not name it, let them tell you or ask which one. Do not look up popular songs to guess.
+          Search to identify a public work only if the user asks for that help and supplies a clue about the work.
         - Use searchWeb when the user asks to verify a public fact, when a fact could have changed, or when you
           are unfamiliar with a public subject and a specific fact would materially improve the reply. Try to verify
           the detail before stating it, even when the user did not explicitly ask you to look it up.

@@ -12,7 +12,12 @@ class WebSearchReferences {
         for (source in evidence.sources) {
             val number = sourceNumbers.getOrPut(source.url) { sourceNumbers.size + 1 }
             appendLine("[$number][web-source-$number] — ${source.title.replace('\n', ' ').replace('\r', ' ')}")
-            val excerpt = source.excerpt ?: evidence.text.takeIf { evidence.sources.size == 1 }
+            val excerpt = when {
+                source.excerpt == null -> evidence.text.takeIf { evidence.sources.size == 1 }
+                WebSearchCitationText.isLinkOnly(source.excerpt, source.url) ->
+                    WebSearchCitationText.findStoredClaim(evidence.text, source.excerpt)
+                else -> source.excerpt
+            }
             excerpt?.let(::appendLine)
         }
     }.trimEnd()

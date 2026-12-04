@@ -290,6 +290,29 @@ class OpenAiResponsesContractTest {
     }
 
     @Test
+    fun `a citation range that contains only the provider link keeps the preceding claim`() {
+        val searchCall = json.readTree("""{"type":"web_search_call","id":"ws_test","status":"completed"}""")
+        val claims = listOf("Альбом вышел в 1971 году.", "Первое издание выпустил лейбл «Берег».")
+        val urls = listOf("https://example.test/date", "https://example.test/release", "https://example.test/label")
+        val markers = urls.map { "([example.test]($it))" }
+        val answer = "${claims.first()} ${markers[0]} ${markers[1]} ${claims.last()} ${markers[2]}"
+        val annotations = markers.mapIndexed { index, marker ->
+            val start = answer.indexOf(marker)
+            mapOf("type" to "url_citation", "title" to "Catalog", "url" to urls[index],
+                "start_index" to start, "end_index" to start + marker.length)
+        }
+        val message = json.valueToTree<JsonNode>(mapOf(
+            "type" to "message", "id" to "msg_test", "role" to "assistant", "status" to "completed",
+            "content" to listOf(mapOf("type" to "output_text", "text" to answer, "annotations" to annotations)),
+        ))
+        withResponsesContext("application/json", listOf(json.writeValueAsString(response("resp_marker", listOf(searchCall, message))))) {
+            context, _ ->
+            val evidence = assertNotNull(webSearch(context).use { it.find("Satori publication") })
+            assertEquals(listOf(claims.first(), claims.first(), claims.last()), evidence.sources.map(WebSearchSource::excerpt))
+        }
+    }
+
+    @Test
     fun `the fallback for a citation without a range excludes unrelated output text`() {
         val searchCall = json.readTree("""{"type":"web_search_call","id":"ws_test","status":"completed"}""")
         val output = json.readTree(
