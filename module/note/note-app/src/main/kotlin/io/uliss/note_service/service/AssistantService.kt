@@ -12,7 +12,9 @@ import io.uliss.note_service.service.output.AssistantReplyStream
 import io.uliss.note_service.service.tool.NoteSearch
 import io.uliss.note_service.service.tool.NotesSearchProperties
 import io.uliss.note_service.service.tool.NotesSearchTool
+import io.uliss.note_service.service.tool.WebSearchTool
 import io.uliss.note_service.util.ChatPrompts
+import io.uliss.note_service.util.WebSearchReferences
 import org.springframework.ai.chat.client.ChatClient
 import org.springframework.ai.chat.messages.MessageType
 import org.springframework.ai.chat.metadata.FinishReasonCategory
@@ -36,6 +38,7 @@ class AssistantService(
     private val chatTurnService: ChatTurnService,
     private val properties: AssistantProperties,
     private val notesSearchProperties: NotesSearchProperties,
+    private val webSearch: OpenAiWebSearch,
 ) {
     private val log = AppLogger.of(AssistantService::class)
 
@@ -150,7 +153,8 @@ class AssistantService(
             { reply ->
                 // Only the tool emits here, one call at a time on its blocking thread; text never goes through it.
                 val activities = Sinks.many().unicast().onBackpressureBuffer<AssistantStreamEvent>()
-                val tool = NotesSearchTool(
+                val references = WebSearchReferences()
+                val notesTool = NotesSearchTool(
                     chatId = resolution.turn.chatId,
                     search = noteSearch,
                     properties = notesSearchProperties,
@@ -163,7 +167,15 @@ class AssistantService(
                         activities.tryEmitNext(AssistantStreamEvent.Activity(AssistantActivity.THINKING))
                     },
                 )
-                val text = streamProviderResponses(resolution, userBackground, tool)
+                val webTool = WebSearchTool(
+                    chatId = resolution.turn.chatId,
+                    search = webSearch::find,
+                    keepLease = { chatTurnService.extendLease(resolution.turn) },
+                    onSearchStarted = {},
+                    onSearchFinished = {},
+                    renderEvidence = references::renderEvidence,
+                )
+                val text = streamProviderResponses(resolution, userBackground, notesTool, webTool)
                     .handle<String> { response, sink ->
                         val generation = response.result ?: return@handle
                         val reason = generation.metadata.finishReasonCategory
@@ -184,6 +196,7 @@ class AssistantService(
                         })
                     })
                     .doOnNext(reply::append)
+                    .concatWith(Mono.defer { Mono.justOrEmpty(references.findDefinitions(reply)) }.doOnNext(reply::append))
                     .map<AssistantStreamEvent> { AssistantStreamEvent.AppendText(it) }
                     .doFinally { activities.tryEmitComplete() }
                 Flux.merge(activities.asFlux(), text)
@@ -242,15 +255,16 @@ class AssistantService(
         resolution: ChatTurnRequestResolution.StartGeneration,
         userBackground: UserBackground?,
         notesSearchTool: NotesSearchTool,
+        webSearchTool: WebSearchTool,
     ): Flux<ChatResponse> = Flux.defer {
         val chatId = resolution.turn.chatId
         val cut = resolution.cut
         val messages = ChatPrompts.replyMessages(userBackground, cut?.notes, resolution.history)
         logContext(chatId, cut, messages.count { it.messageType != MessageType.SYSTEM })
         chatClient.prompt()
-            .system(ChatPrompts.CHAT_SYSTEM_PROMPT)
+            .system(ChatPrompts.CHAT_SYSTEM_PROMPT_WITH_WEB)
             .messages(messages)
-            .tools(notesSearchTool)
+            .tools(notesSearchTool, webSearchTool)
             .options(
                 OpenAiResponsesChatOptions.builder()
                     .reasoningEffort(properties.reasoningEffort)

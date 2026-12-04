@@ -1077,3 +1077,12 @@ one it replaces. Format: see the repository `AGENTS.md` ("Architecture decisions
 - **Consequences:** Publish the saved status through the existing SSE events. Record unknown provider finish
   categories with technical identifiers and status only. The existing error, cancellation, and fencing paths apply.
 - **Source:** Task `2026-12-04-chat-web-search.md`.
+
+## 2026-12-04 — Isolate public web search within a chat attempt
+
+- **Decision:** Expose `searchWeb` as a local chat tool with one external search per attempt. Send the public
+  phrase to a dedicated Responses model with OpenAI's hosted search, a 15-second timeout and no SDK retries.
+  Keep the main model's settings. Resolve numbered Markdown citations on the server from the tool's URL annotations.
+- **Consequences:** Separate tool rounds cannot reset the search budget. The main conversation is kept out of the
+  search request. Spring AI 2.1 applies SDK retries at model construction, so search has its own SDK client.
+- **Source:** Task `2026-12-04-chat-web-search.md`.

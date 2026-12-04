@@ -62,10 +62,10 @@ class ChatReplyRetryIntegrationTest : NoteIntegrationTest() {
     private fun provider(vararg replies: Flux<ChatResponse>) {
         val requestSpec = Mockito.mock(ChatClient.ChatClientRequestSpec::class.java)
         Mockito.`when`(chatClient.prompt()).thenReturn(requestSpec)
-        Mockito.`when`(requestSpec.system(ChatPrompts.CHAT_SYSTEM_PROMPT)).thenReturn(requestSpec)
+        Mockito.`when`(requestSpec.system(ChatPrompts.CHAT_SYSTEM_PROMPT_WITH_WEB)).thenReturn(requestSpec)
         Mockito.`when`(requestSpec.messages(anyValue<List<Message>>())).thenReturn(requestSpec)
         Mockito.`when`(requestSpec.options(anyValue<OpenAiResponsesChatOptions.Builder>())).thenReturn(requestSpec)
-        Mockito.`when`(requestSpec.tools(anyValue<Any>())).thenReturn(requestSpec)
+        Mockito.`when`(requestSpec.tools(anyValue<Any>(), anyValue<Any>())).thenReturn(requestSpec)
         Mockito.`when`(requestSpec.stream()).thenReturn(streamResponseSpec)
         Mockito.`when`(streamResponseSpec.chatResponse()).thenReturn(replies.first(), *replies.drop(1).toTypedArray())
     }

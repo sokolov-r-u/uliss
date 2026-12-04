@@ -3,6 +3,7 @@ package io.uliss.note_service
 import dev.openfeature.sdk.FeatureProvider
 import io.uliss.featureflags.TestFeatureFlags
 import io.uliss.note_service.config.TestContainersConfiguration
+import io.uliss.note_service.service.OpenAiWebSearch
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Tag
 import org.springframework.ai.chat.client.ChatClient
@@ -42,6 +43,9 @@ abstract class NoteIntegrationTest {
 
     @MockitoBean
     protected lateinit var chatClient: ChatClient
+
+    @MockitoBean
+    protected lateinit var openAiWebSearch: OpenAiWebSearch
 
     @MockitoBean
     protected lateinit var embeddingModel: EmbeddingModel

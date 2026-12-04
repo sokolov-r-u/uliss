@@ -7,6 +7,8 @@ import io.uliss.note_service.dto.internal.AssistantActivity
 import io.uliss.note_service.eqValue
 import io.uliss.note_service.dto.internal.AssistantStreamEvent
 import io.uliss.note_service.dto.internal.ChatTurnRequestResolution
+import io.uliss.note_service.dto.internal.WebSearchEvidence
+import io.uliss.note_service.dto.internal.WebSearchSource
 import io.uliss.note_service.model.ChatMessageEntity
 import io.uliss.note_service.model.ChatMessageRole
 import io.uliss.note_service.model.ChatMessageStatus
@@ -39,7 +41,11 @@ import kotlin.test.assertTrue
 class AssistantServiceToolCallingTest {
 
     /** Asks for one notes search, then answers with the tool result it got back; with [endless], never stops asking. */
-    private class SearchingModel(private val endless: Boolean = false) : ChatModel {
+    private class SearchingModel(
+        private val endless: Boolean = false,
+        private val toolName: String = "searchNotes",
+        private val answer: String? = null,
+    ) : ChatModel {
         val prompts = mutableListOf<Prompt>()
 
         override fun call(prompt: Prompt): ChatResponse = error("the assistant streams")
@@ -55,18 +61,19 @@ class AssistantServiceToolCallingTest {
                     .content("")
                     .toolCalls(
                         listOf(
-                            AssistantMessage.ToolCall("call-1", "function", "searchNotes", """{"query":"music"}"""),
+                            AssistantMessage.ToolCall("call-1", "function", toolName, """{"query":"music"}"""),
                         ),
                     )
                     .build()
             } else {
-                AssistantMessage("Seen: " + toolResponse.responses.single().responseData)
+                AssistantMessage(answer ?: ("Seen: " + toolResponse.responses.single().responseData))
             }
             return Flux.just(ChatResponse(listOf(Generation(message))))
         }
     }
 
     private val chatTurnService = Mockito.mock(ChatTurnService::class.java)
+    private val webSearch = Mockito.mock(OpenAiWebSearch::class.java)
     private val model = SearchingModel()
 
     private fun assistantService(model: ChatModel) = AssistantService(
@@ -74,6 +81,7 @@ class AssistantServiceToolCallingTest {
         chatTurnService,
         AssistantProperties(reasoningEffort = "low", verbosity = "low"),
         NotesSearchProperties(topK = 3, minSimilarity = 0.6, maxCallsPerTurn = 3),
+        webSearch,
     )
 
     private val userId = UUID.randomUUID()
@@ -158,7 +166,7 @@ class AssistantServiceToolCallingTest {
         assertEquals(2, model.prompts.size)
         model.prompts.forEach { prompt ->
             val options = prompt.options as ToolCallingChatOptions
-            assertEquals(listOf("searchNotes"), options.toolCallbacks?.map { it.toolDefinition.name() })
+            assertEquals(listOf("searchNotes", "searchWeb"), options.toolCallbacks?.map { it.toolDefinition.name() })
             assertEquals(chatId.toString(), (prompt.options as OpenAiResponsesChatOptions).promptCacheKey)
         }
         val saved = captorFor<String>(String::class.java)
@@ -167,5 +175,32 @@ class AssistantServiceToolCallingTest {
             saved.captureValue(), eqValue(ChatTurnStatus.COMPLETE),
         )
         assertTrue(saved.value.startsWith("Seen: "))
+    }
+
+    @Test
+    fun `web search runs inside the tool loop and cited sources become durable links`() {
+        startTurn()
+        val answer = "Satori came out in 1971 [1][web-source-1]."
+        val definitions = "\n\n[web-source-1]: <https://catalog.example/satori>\n"
+        val webModel = SearchingModel(toolName = "searchWeb", answer = answer)
+        val sources = listOf(WebSearchSource("Catalog", "https://catalog.example/satori"))
+        Mockito.`when`(webSearch.find("music")).thenReturn(WebSearchEvidence("Satori came out in 1971.", sources, Instant.EPOCH))
+        Mockito.`when`(chatTurnService.finishGenerationAttempt(userId, chatId, turnId, 1, answer + definitions, ChatTurnStatus.COMPLETE))
+            .thenReturn(true)
+
+        StepVerifier.create(assistantService(webModel).streamReply(userId, chatId, turnId, "What music do I like?", { _, _, _ ->
+            error("Unexpected notes search")
+        }).events)
+            .expectNext(
+                AssistantStreamEvent.AppendText(answer),
+                AssistantStreamEvent.AppendText(definitions),
+                AssistantStreamEvent.GenerationCompleted,
+            )
+            .verifyComplete()
+
+        Mockito.verify(webSearch).find("music")
+        val toolResponse = webModel.prompts.last().instructions.filterIsInstance<ToolResponseMessage>().last()
+        assertTrue(toolResponse.responses.single().responseData.contains("Satori came out in 1971."))
+        Mockito.verify(chatTurnService).finishGenerationAttempt(userId, chatId, turnId, 1, answer + definitions, ChatTurnStatus.COMPLETE)
     }
 }

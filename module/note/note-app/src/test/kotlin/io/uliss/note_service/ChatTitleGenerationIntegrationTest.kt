@@ -42,7 +42,7 @@ class ChatTitleGenerationIntegrationTest : NoteIntegrationTest() {
         Mockito.`when`(requestSpec.user(anyValue<String>())).thenReturn(requestSpec)
         Mockito.`when`(requestSpec.messages(anyValue<List<Message>>())).thenReturn(requestSpec)
         Mockito.`when`(requestSpec.options(anyValue<OpenAiResponsesChatOptions.Builder>())).thenReturn(requestSpec)
-        Mockito.`when`(requestSpec.tools(anyValue<Any>())).thenReturn(requestSpec)
+        Mockito.`when`(requestSpec.tools(anyValue<Any>(), anyValue<Any>())).thenReturn(requestSpec)
         Mockito.`when`(requestSpec.stream()).thenReturn(streamSpec)
         Mockito.`when`(streamSpec.chatResponse()).thenAnswer {
             Flux.just(ChatResponse(listOf(Generation(AssistantMessage("Hi there")))))
