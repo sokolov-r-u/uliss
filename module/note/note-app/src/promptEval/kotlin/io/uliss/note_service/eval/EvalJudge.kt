@@ -24,9 +24,12 @@ class EvalJudge(
             "turns" to answers.map { answer ->
                 mapOf(
                     "context" to answer.prompt.filterNot { message ->
-                        message.text == ChatPrompts.CHAT_SYSTEM_PROMPT || message.text == ChatPrompts.NOTE_SUMMARY_SYSTEM_PROMPT
+                        message.text in setOf(
+                            ChatPrompts.CHAT_SYSTEM_PROMPT, ChatPrompts.CHAT_SYSTEM_PROMPT_WITH_WEB,
+                            ChatPrompts.NOTE_SUMMARY_SYSTEM_PROMPT,
+                        )
                     },
-                    "toolResults" to answer.toolResults,
+                    "toolResults" to (answer.toolResults + answer.webResults),
                     "answer" to answer.text,
                 )
             },

@@ -11,4 +11,6 @@ data class EvalAnswer(
     val schemaValid: Boolean? = null,
     val schema: String? = null,
     val rawOutput: String? = null,
+    val webQueries: List<String> = emptyList(),
+    val webResults: List<String> = emptyList(),
 )

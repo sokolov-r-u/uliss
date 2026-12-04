@@ -4,6 +4,8 @@ import io.uliss.note_service.dto.internal.ChatSummaryContext
 import io.uliss.note_service.dto.internal.NoteBodyDraft
 import io.uliss.note_service.dto.internal.NoteDraft
 import io.uliss.note_service.dto.internal.NotePlaceDescription
+import io.uliss.note_service.dto.internal.WebSearchEvidence
+import io.uliss.note_service.eval.config.EvalApi
 import io.uliss.note_service.eval.dto.EvalAnswer
 import io.uliss.note_service.eval.dto.EvalScenario
 import io.uliss.note_service.eval.dto.EvalUsage
@@ -14,9 +16,11 @@ import io.uliss.note_service.eval.dto.ScenarioKind
 import io.uliss.note_service.model.ChatMessageRole
 import io.uliss.note_service.service.tool.NotesSearchProperties
 import io.uliss.note_service.service.tool.NotesSearchTool
+import io.uliss.note_service.service.tool.WebSearchTool
 import io.uliss.note_service.util.ChatHistoryWindow
 import io.uliss.note_service.util.ChatPrompts
 import io.uliss.note_service.util.TitleNormalizer
+import io.uliss.note_service.util.WebSearchReferences
 import java.time.Duration
 import java.util.UUID
 import org.springframework.ai.chat.client.ChatClient
@@ -42,6 +46,7 @@ class EvalGenerator(
             return
         }
         val boundaryId = scenario.boundaryIndex?.let { history[it].id }
+        val webContext = mutableMapOf<UUID, WebSearchEvidence>()
         for (question in scenario.turns) {
             val turnId = UUID.randomUUID()
             history += FixtureMessage(ChatMessageRole.USER, question).message(chatId, turnId)
@@ -52,8 +57,11 @@ class EvalGenerator(
                     integer("note.assistant.context.overlap-max-chars"),
                 )
             }
-            val messages = ChatPrompts.replyMessages(scenario.background, cut?.let { scenario.notes(chatId) }, cut?.messages ?: history)
-            val answer = chat(scenario, chatId, messages, record)
+            val references = WebSearchReferences()
+            val messages = ChatPrompts.replyMessages(
+                scenario.background, cut?.let { scenario.notes(chatId) }, cut?.messages ?: history, webContext, references,
+            )
+            val answer = chat(scenario, chatId, messages, references, { webContext[turnId] = it }, record)
             check(answer.text.isNotBlank()) { "Empty chat answer" }
             history += FixtureMessage(ChatMessageRole.ASSISTANT, answer.text).message(chatId, turnId)
         }
@@ -63,10 +71,14 @@ class EvalGenerator(
         scenario: EvalScenario,
         chatId: UUID,
         messages: List<Message>,
+        references: WebSearchReferences,
+        storeEvidence: (WebSearchEvidence) -> Unit,
         record: (EvalAnswer) -> Unit,
     ): EvalAnswer {
         val queries = mutableListOf<String>()
         val toolResults = mutableListOf<String>()
+        val webQueries = mutableListOf<String>()
+        val webResults = mutableListOf<String>()
         val tool = NotesSearchTool(
             chatId, { _, _, _ -> scenario.searchResults(chatId) },
             NotesSearchProperties(
@@ -76,26 +88,33 @@ class EvalGenerator(
             ),
             { true }, {}, {},
         )
-        val delegate = ToolCallbacks.from(tool).single()
-        val callback = object : ToolCallback by delegate {
-            override fun call(toolInput: String): String = call(toolInput, null)
-
-            override fun call(toolInput: String, toolContext: ToolContext?): String {
-                queries += json.readTree(toolInput).path("query").asString()
-                return delegate.call(toolInput, toolContext).also(toolResults::add)
-            }
+        val callbacks = mutableListOf(recordCalls(tool, queries, toolResults))
+        val webEnabled = variant.api == EvalApi.RESPONSES
+        if (webEnabled) {
+            val webTool = WebSearchTool(
+                chatId, { scenario.webEvidence }, { true }, {}, {},
+                { evidence ->
+                    storeEvidence(evidence)
+                    references.renderEvidence(evidence)
+                },
+            )
+            callbacks += recordCalls(webTool, webQueries, webResults)
         }
         val start = System.nanoTime()
         var firstTextMs: Long? = null
         var usage: EvalUsage? = null
         val text = StringBuilder()
-        val prompt = listOf(RecordedMessage("SYSTEM", ChatPrompts.CHAT_SYSTEM_PROMPT)) +
+        val system = if (webEnabled) ChatPrompts.CHAT_SYSTEM_PROMPT_WITH_WEB else ChatPrompts.CHAT_SYSTEM_PROMPT
+        val prompt = listOf(RecordedMessage("SYSTEM", system)) +
             messages.map { RecordedMessage(it.messageType.name, it.text.orEmpty()) }
-        fun snapshot() = EvalAnswer(prompt, text.toString(), queries.toList(), toolResults.toList(), elapsed(start), firstTextMs, usage)
+        fun snapshot() = EvalAnswer(
+            prompt, text.toString(), queries.toList(), toolResults.toList(), elapsed(start), firstTextMs, usage,
+            webQueries = webQueries.toList(), webResults = webResults.toList(),
+        )
         clients.client.prompt()
-            .system(ChatPrompts.CHAT_SYSTEM_PROMPT)
+            .system(system)
             .messages(messages)
-            .tools(callback)
+            .tools(*callbacks.toTypedArray())
             .options(variant.api.options(variant.model, variant.chatEffort, variant.chatVerbosity, chatId.toString()))
             .stream().chatResponse()
             .doOnNext { response ->
@@ -107,7 +126,20 @@ class EvalGenerator(
             }
             .doOnError { record(snapshot()) }
             .blockLast(Duration.ofMinutes(12))
+        references.findDefinitions(text)?.let(text::append)
         return snapshot().also(record)
+    }
+
+    private fun recordCalls(tool: Any, queries: MutableList<String>, results: MutableList<String>): ToolCallback {
+        val delegate = ToolCallbacks.from(tool).single()
+        return object : ToolCallback by delegate {
+            override fun call(toolInput: String): String = call(toolInput, null)
+
+            override fun call(toolInput: String, toolContext: ToolContext?): String {
+                queries += json.readTree(toolInput).path("query").asString()
+                return delegate.call(toolInput, toolContext).also(results::add)
+            }
+        }
     }
 
     private fun summary(scenario: EvalScenario, chatId: UUID): EvalAnswer {
