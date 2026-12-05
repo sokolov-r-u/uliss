@@ -63,6 +63,7 @@ describe('streamAssistantReply', () => {
     it('reports assistant activity and ignores activity values it does not know', async () => {
         mockedFetch.mockResolvedValue(sseResponse([
             'event:activity\ndata:SEARCHING_NOTES\n\n',
+            'event:activity\ndata:SEARCHING_WEB\n\n',
             'event:activity\ndata:BROWSING_WEB\n\n',
             'event:activity\ndata:THINKING\n\nevent:append\ndata:{"text":"Hi"}\n\nevent:done\ndata:\n\n',
         ]))
@@ -74,7 +75,7 @@ describe('streamAssistantReply', () => {
             onTurnId: vi.fn(),
         })).resolves.toBe('done')
 
-        expect(activities).toEqual(['SEARCHING_NOTES', 'THINKING'])
+        expect(activities).toEqual(['SEARCHING_NOTES', 'SEARCHING_WEB', 'THINKING'])
     })
 
     it('keeps leading spaces and line breaks of JSON append text', async () => {

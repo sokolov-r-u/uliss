@@ -285,7 +285,7 @@ describe('ChatPage summary flow', () => {
         expect(sessionStorage.getItem('uliss.chat-initial-turn.v1')).toBeNull()
     })
 
-    it('shows what the assistant is doing until its reply text starts', async () => {
+    it('shows web search activity even after reply text starts', async () => {
         const steps: Array<() => void> = []
         const step = () => new Promise<void>((resolve) => steps.push(resolve))
         mockedInitialStream.mockImplementation(async (_content, _key, options) => {
@@ -299,6 +299,10 @@ describe('ChatPage summary flow', () => {
             options.onAppendText('Live answer')
             options.onActivity?.('SEARCHING_NOTES')
             await step()
+            options.onActivity?.('SEARCHING_WEB')
+            await step()
+            options.onActivity?.('THINKING')
+            await step()
             return 'done'
         })
         mockedGetMessages.mockResolvedValue(messagePage([
@@ -311,7 +315,7 @@ describe('ChatPage summary flow', () => {
         await userEvent.type(await screen.findByRole('textbox', {name: 'Message'}), 'First question')
         await userEvent.click(screen.getByRole('button', {name: 'Send'}))
 
-        const activityLine = () => screen.queryByText(/^(thinking|searching notes)…$/)
+        const activityLine = () => screen.queryByText(/^(thinking|searching notes|searching the web)…$/)
 
         expect(await screen.findByText('thinking…')).toBeInTheDocument()
         await next()
@@ -320,6 +324,11 @@ describe('ChatPage summary flow', () => {
         expect(activityLine()).toHaveTextContent('thinking…')
         await next()
         expect(await screen.findByText('Live answer')).toBeInTheDocument()
+        expect(activityLine()).not.toBeInTheDocument()
+        await next()
+        expect(activityLine()).toHaveTextContent('searching the web…')
+        expect(screen.getByText('Live answer')).toBeInTheDocument()
+        await next()
         expect(activityLine()).not.toBeInTheDocument()
         await next()
         expect(await screen.findByText('Saved answer')).toBeInTheDocument()
