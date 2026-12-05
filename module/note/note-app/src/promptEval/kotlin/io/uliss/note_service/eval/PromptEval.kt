@@ -77,6 +77,7 @@ private fun evaluate(
     apis: List<EvalApi>,
     corpusResource: String = "scenarios.json",
 ) {
+    val fixtureWebSearch = corpusResource == "web-search-scenarios.json"
     check(listOf("CI", "GITHUB_ACTIONS").none { System.getenv(it).equals("true", ignoreCase = true) }) {
         "Live prompt evaluation is reserved for manual runs by the user."
     }
@@ -86,7 +87,7 @@ private fun evaluate(
         .forEach { environment.propertySources.addLast(it) }
     val model = environment.getRequiredProperty("spring.ai.openai.responses.model")
     val series = System.getenv("PROMPT_EVAL_SERIES") ?: when {
-        corpusResource == "web-search-scenarios.json" -> "web-search"
+        fixtureWebSearch -> "web-search"
         apis.size == 1 -> "responses"
         else -> "api-baseline"
     }
@@ -96,7 +97,7 @@ private fun evaluate(
     val commit = git("rev-parse", "HEAD")
     val dirty = git("status", "--porcelain", "--", "module/note/note-app", "gradle/libs.versions.toml")
     val variants = apis.map { api ->
-        val chatSystem = if (api == EvalApi.RESPONSES) ChatPrompts.CHAT_SYSTEM_PROMPT_WITH_WEB else ChatPrompts.CHAT_SYSTEM_PROMPT
+        val chatSystem = if (fixtureWebSearch) ChatPrompts.CHAT_SYSTEM_PROMPT_WITH_WEB else ChatPrompts.CHAT_SYSTEM_PROMPT
         val promptHash = fingerprint(listOf(
             chatSystem, ChatPrompts.NOTE_SUMMARY_SYSTEM_PROMPT,
             ChatPrompts.NOTES_SEARCH_TOOL_DESCRIPTION, ChatPrompts.NOTES_SEARCH_QUERY_DESCRIPTION,
@@ -121,6 +122,7 @@ private fun evaluate(
                 "max-output-tokens" to environment.getProperty("$apiPrefix.max-output-tokens"),
                 "timeout" to environment.getProperty("$budgetPrefix.timeout"),
                 "max-retries" to environment.getProperty("$budgetPrefix.max-retries"),
+                "web-search" to if (fixtureWebSearch) "fixture" else "disabled",
             ),
         )
     }
@@ -142,7 +144,7 @@ private fun evaluate(
                     for (repeat in 1..REPEATS) {
                         val order = if (repeat % 2 == 0) variants.asReversed() else variants
                         for (variant in order) {
-                            val generator = EvalGenerator(providers.getValue(variant), variant, json)
+                            val generator = EvalGenerator(providers.getValue(variant), variant, json, fixtureWebSearch)
                             record(history, run.id, scenario, repeat, variant, generator, judge)
                         }
                     }

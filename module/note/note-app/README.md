@@ -43,7 +43,8 @@ no note service, Postgres, or Docker. Live evaluation is blocked in CI and kept 
 ```
 
 The default run compares the Chat Completions control with Responses, evaluating the initial chat and new-summary
-corpus twice per variant. The Chat Completions contract is based on `40af25c`. The variants for a later prompt or
+corpus twice per variant. The default run and `responses` mode use the ordinary chat prompt with notes search and
+web search disabled. The Chat Completions contract is based on `40af25c`. The variants for a later prompt or
 settings change can use the same Responses endpoint on their respective base and candidate revisions. Run this
 command from each revision and use the explicit comparison shown below. Set `PROMPT_EVAL_DIR` to the same absolute
 directory if the revisions are checked out in different directories.

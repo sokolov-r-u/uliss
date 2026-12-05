@@ -91,6 +91,20 @@ class PromptEvalWireTest {
     }
 
     @Test
+    fun `standard Responses evaluation sends only notes search and the regular chat prompt`() {
+        val api = EvalApi.RESPONSES
+        val scenario = EvalScenario("standard", ScenarioKind.CHAT, "A fact", listOf("What is 2 + 2?"), guidance = "Four.")
+        withWire(api, listOf("text/event-stream" to responsesTextStream("answer", "Four."))) { client, calls ->
+            val answers = mutableListOf<EvalAnswer>()
+            EvalGenerator(client, variant(api), json).generate(scenario, answers::add)
+
+            val body = calls.single().second
+            assertEquals(listOf("searchNotes"), body.path("tools").toList().map { it.path("name").asString() })
+            assertEquals(ChatPrompts.CHAT_SYSTEM_PROMPT, answers.single().prompt.first { it.role == "SYSTEM" }.text)
+        }
+    }
+
+    @Test
     fun `the web corpus records one fixed search and reuses the evidence on a follow up`() {
         val corpusJson = JsonMapper.builder().addModule(KotlinModule.Builder().build()).build()
         val corpus = requireNotNull(javaClass.getResourceAsStream("/web-search-scenarios.json")).use {
@@ -112,9 +126,11 @@ class PromptEvalWireTest {
 
         withWire(api, replies) { client, calls ->
             val answers = mutableListOf<EvalAnswer>()
-            EvalGenerator(client, variant(api), json).generate(scenario, answers::add)
+            EvalGenerator(client, variant(api), json, fixtureWebSearch = true).generate(scenario, answers::add)
 
             assertEquals(2, answers.size)
+            val tools = calls.first().second.path("tools").toList().map { it.path("name").asString() }
+            assertEquals(listOf("searchNotes", "searchWeb"), tools)
             assertEquals(listOf("Маяк над водой дата релиза"), answers.flatMap(EvalAnswer::webQueries))
             assertTrue(answers.first().webResults.single().contains("13 мая 2004 года"))
             assertTrue(answers.first().text.contains("[1](<${source.url}>)"))
@@ -129,6 +145,29 @@ class PromptEvalWireTest {
                 it.path("type").asString() == "function_call_output" && "<web_evidence>" in it.path("output").asString()
             })
             assertEquals(3, calls.size)
+        }
+    }
+
+    @Test
+    fun `web evaluation exposes search even when the fixture has no evidence`() {
+        val api = EvalApi.RESPONSES
+        val scenario = EvalScenario("empty-web", ScenarioKind.CHAT, "A fact", listOf("Check the release date."), guidance = "Unconfirmed.")
+        val toolCall = json.readTree(
+            """{"type":"function_call","id":"fc_test","call_id":"call_test","name":"searchWeb","arguments":"{\"query\":\"release date\"}","status":"completed"}""",
+        )
+        val replies = listOf(
+            "text/event-stream" to responsesStream("search", toolCall),
+            "text/event-stream" to responsesTextStream("answer", "Unconfirmed."),
+        )
+        withWire(api, replies) { client, calls ->
+            val answers = mutableListOf<EvalAnswer>()
+            EvalGenerator(client, variant(api), json, fixtureWebSearch = true).generate(scenario, answers::add)
+
+            assertEquals(listOf("release date"), answers.single().webQueries)
+            assertTrue(calls.last().second.path("input").any {
+                it.path("type").asString() == "function_call_output" &&
+                    "Web search could not confirm the requested fact." in it.path("output").asString()
+            })
         }
     }
 

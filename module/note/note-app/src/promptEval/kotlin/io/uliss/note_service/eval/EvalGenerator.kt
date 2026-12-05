@@ -37,6 +37,7 @@ class EvalGenerator(
     private val clients: EvalClients,
     private val variant: EvalVariant,
     private val json: JsonMapper,
+    private val fixtureWebSearch: Boolean = false,
 ) {
     fun generate(scenario: EvalScenario, record: (EvalAnswer) -> Unit) {
         val chatId = UUID.randomUUID()
@@ -89,8 +90,7 @@ class EvalGenerator(
             { true }, {}, {},
         )
         val callbacks = mutableListOf(recordCalls(tool, queries, toolResults))
-        val webEnabled = variant.api == EvalApi.RESPONSES
-        if (webEnabled) {
+        if (fixtureWebSearch) {
             val webTool = WebSearchTool(
                 chatId, { scenario.webEvidence }, { true }, {}, {},
                 { evidence ->
@@ -104,7 +104,7 @@ class EvalGenerator(
         var firstTextMs: Long? = null
         var usage: EvalUsage? = null
         val text = StringBuilder()
-        val system = if (webEnabled) ChatPrompts.CHAT_SYSTEM_PROMPT_WITH_WEB else ChatPrompts.CHAT_SYSTEM_PROMPT
+        val system = if (fixtureWebSearch) ChatPrompts.CHAT_SYSTEM_PROMPT_WITH_WEB else ChatPrompts.CHAT_SYSTEM_PROMPT
         val prompt = listOf(RecordedMessage("SYSTEM", system)) +
             messages.map { RecordedMessage(it.messageType.name, it.text.orEmpty()) }
         fun snapshot() = EvalAnswer(
