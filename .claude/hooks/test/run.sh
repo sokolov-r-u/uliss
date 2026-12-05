@@ -29,8 +29,9 @@ git -C "$BRANCH_REBASE" config branch.TD-branch.rebase true
 
 # Prints block, ask, allow or error<N> for a hook run on the given JSON input.
 decision() {
-  local out code
-  out=$(printf '%s' "$2" | CLAUDE_PROJECT_DIR="${PROJECT:-$WORK}" "$HOOKS/$1" 2>/dev/null)
+  local hook="$1" input="$2" out code
+  shift 2
+  out=$(printf '%s' "$input" | CLAUDE_PROJECT_DIR="${PROJECT:-$WORK}" "$HOOKS/$hook" "$@" 2>/dev/null)
   code=$?
   if [ "$code" -eq 2 ]; then
     echo block
@@ -50,7 +51,8 @@ bash_call() {
 
 expect() {
   local expected="$1" hook="$2" input="$3" label="$4" got
-  got=$(decision "$hook" "$input")
+  shift 4
+  got=$(decision "$hook" "$input" "$@")
   if [ "$got" = "$expected" ]; then
     pass=$((pass + 1))
   else

@@ -34,7 +34,7 @@ command or connector. Never push `main` or force-push.
 | Where | Active controls |
 |---|---|
 | Claude Code | [Project permissions](../.claude/settings.json) and [tool hooks](../.claude/hooks/) prompt for push and PR creation when submitted as separate tool calls. The shell hook blocks recognized commands that commit or push to `main`, force-push, rewrite history or stage files in bulk. It checks the commit message, blocks direct commands such as `kill`, `pkill` and `psql`, and gates common application lifecycle commands. Shell and file hooks cover environment-file access. Edit hooks cover forbidden source/test additions and JVM test-first evidence. The working mode and completion of independent reviews remain session rules. |
-| Codex | The session's filesystem, network and tool permission controls apply. Follow `AGENTS.md` and the selected mode in every tool. Request the two publishing confirmations even if tool access is already available. This repository has yet to provide equivalent Codex guards for the Claude Code hooks. |
+| Codex | The session's filesystem, network and tool permission controls apply. The [project hook](../.codex/hooks.json), once trusted in the client, blocks the live `promptEval` Gradle task in shell tool calls. Follow `AGENTS.md` and the selected mode in every tool. Request the two publishing confirmations even if tool access is already available. |
 | GitHub Actions | [PR checks](../.github/workflows/pr-checks.yml) run build, test and visual checks on PR events. These jobs run after branch publication and PR creation. |
 
 The [Codex guard follow-up](TECH_DEBT.md#codex-workflow-guards) records the remaining automation work.

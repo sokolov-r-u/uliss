@@ -1,0 +1,17 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "^Bash$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$(git rev-parse --show-toplevel)/.claude/hooks/bash-guard.sh\" --prompt-eval-only",
+            "timeout": 5,
+            "statusMessage": "Checking for live prompt evaluation"
+          }
+        ]
+      }
+    ]
+  }
+}

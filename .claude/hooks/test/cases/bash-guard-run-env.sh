@@ -13,6 +13,13 @@ expect block bash-guard.sh "$(bash_call "'./gradlew' ':note:promptEval'")" "quot
 expect block bash-guard.sh "$(bash_call "bash ./gradlew :note:pE")" "abbreviated manual eval"
 expect allow bash-guard.sh "$(bash_call "./gradlew :note:compilePromptEvalKotlin")" "compile eval without execution"
 expect allow bash-guard.sh "$(bash_call "./gradlew :note:promptEvalHistory --args='compare old new'")" "compare saved eval results"
+expect block bash-guard.sh "$(bash_call "./gradlew :note:promptEval")" "Codex blocks live eval" --prompt-eval-only
+expect block bash-guard.sh "$(bash_call "bash -lc 'cd module/note/note-app && ./gradlew :note:pE'")" "Codex blocks nested abbreviated live eval" --prompt-eval-only
+expect block bash-guard.sh "$(bash_call "/bin/bash -lc './gradlew :note:promptEval'")" "Codex blocks live eval in absolute shell path" --prompt-eval-only
+expect allow bash-guard.sh "$(bash_call "./gradlew :note:promptEvalTest")" "Codex allows fixed-data eval tests" --prompt-eval-only
+expect allow bash-guard.sh "$(bash_call "./gradlew :note:promptEvalTest -x :note:promptEval")" "Codex allows excluding live eval" --prompt-eval-only
+expect allow bash-guard.sh "$(bash_call "./gradlew :note:promptEvalHistory")" "Codex allows reading eval history" --prompt-eval-only
+expect allow bash-guard.sh "$(bash_call "git push")" "Codex hook concerns eval only" --prompt-eval-only
 expect ask bash-guard.sh "$(bash_call "java -jar module/auth/build/libs/auth.jar")" "java -jar"
 expect ask bash-guard.sh "$(bash_call "docker compose -f infra/docker-compose.yml --profile full up -d")" "docker compose up"
 expect ask bash-guard.sh "$(bash_call "docker-compose up")" "docker-compose up"
