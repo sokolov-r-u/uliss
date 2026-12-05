@@ -11,6 +11,15 @@ test('a sent message shows what the assistant is doing until its reply starts', 
     await expect(page.getByText('thinking…')).toHaveCount(0)
 })
 
+test('a chat shows the web search indicator during a lookup', async ({page}) => {
+    await openRoute(page, '/chats/c1', 'chatSearch=web')
+    await page.getByRole('textbox', {name: 'Message'}).fill('Check the release date')
+    await page.getByRole('button', {name: 'Send'}).click()
+
+    await expect(page.getByRole('status').filter({hasText: 'searching the web…'})).toBeVisible()
+    await expect(page.getByText('searching notes…')).toHaveCount(0)
+})
+
 test('a message in an older chat moves it to the top of the side navigation', async ({page}) => {
     await openRoute(page, '/chats/c4')
     const recentChats = page.getByRole('tabpanel', {name: 'Recent chats'})

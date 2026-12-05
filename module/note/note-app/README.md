@@ -43,7 +43,8 @@ no note service, Postgres, or Docker. Live evaluation is blocked in CI and kept 
 ```
 
 The default run compares the Chat Completions control with Responses, evaluating the initial chat and new-summary
-corpus twice per variant. The Chat Completions contract is based on `40af25c`. The variants for a later prompt or
+corpus twice per variant. The default run and `responses` mode use the ordinary chat prompt with notes search and
+web search disabled. The Chat Completions contract is based on `40af25c`. The variants for a later prompt or
 settings change can use the same Responses endpoint on their respective base and candidate revisions. Run this
 command from each revision and use the explicit comparison shown below. Set `PROMPT_EVAL_DIR` to the same absolute
 directory if the revisions are checked out in different directories.
@@ -60,13 +61,19 @@ tokens. The report compares with the latest compatible run in the same series. E
 read saved results. A change to the model also changes the judge, so review those reports separately. Run the
 normal `test`, `integrationTest`, and `build` tasks without a model key.
 
+`./gradlew :note:promptEval --args='web-search'` uses a separate synthetic corpus with fixed web evidence.
+It exercises searches, explicit uncertainty and follow-up citation reuse with no live web lookups. The model
+generation and judging are still live. The report lists tool requests, and local JSON includes each request and
+its fixture response. The standard corpus and judge rubric remain suitable for the base-to-candidate comparison.
+
 ## Chat and summary APIs
 
 `ChatController` exposes atomic initial-chat streaming, chat listing, message history, idempotent
 streamed replies, turn cancellation, and summary requests under `/note/chats`. Stream events are `activity`, `append`,
 `pending`, `done`, `error`, and, in a new chat's first turn only, `title`. `append` data is JSON `{"text": "..."}`, because SSE strips a leading space from raw
 `data:` lines; the others carry plain text (activity name, retry delay, terminal status, empty). `activity` is
-`SEARCHING_NOTES` when a notes search starts and `THINKING` when it ends; a replayed turn sends none. `ChatService` performs chat lookups using both
+`SEARCHING_NOTES` or `SEARCHING_WEB` when the corresponding search starts and `THINKING` when it ends; a replayed
+turn sends none. `ChatService` performs chat lookups using both
 chat ID and authenticated user
 ID, so missing and foreign chats are indistinguishable.
 
@@ -207,7 +214,18 @@ model. Because every call costs a model round trip and Spring AI's tool loop has
 the limit ends the turn, and so does a search whose turn has lost its lease (`NotesSearchAbortedException`, a checked
 exception that Spring AI rethrows). Every tool result that can start another model round renews the lease.
 The default lease is 343.2 seconds and budgets one embedding call, one Responses round, their SDK retries and up to
-eight seconds of backoff per retry, with the turn's safety factor. Search results are not persisted with the reply.
+eight seconds of backoff per retry, with the turn's safety factor. Note-search results are not persisted with the reply.
+
+## Public web search in chat replies
+
+`searchWeb` sends a short public search phrase through a separate OpenAI Responses model using hosted web search.
+Each generation attempt can make one external search with a 15-second timeout and no SDK retries. The lease covers
+one Responses round and the longer of an embedding call or the web-search timeout. The server resolves in-text
+citations against the sources returned by the provider.
+
+A successful attempt can store a bounded excerpt and its sources on the chat turn. Chat replies receive this
+evidence alongside the turn's messages while they are inside the history window. API message history and
+summarization receive the ordinary messages. The unsummarized tail budget includes the web context sent to chat.
 
 ## Chat context through summary notes
 

@@ -1,5 +1,8 @@
 package io.uliss.note_service.service
 
+import dev.openfeature.sdk.Client
+import dev.openfeature.sdk.ImmutableContext
+import io.uliss.featureflags.FeatureFlagKeys
 import io.uliss.logging.logger.AppLogger
 import io.uliss.note_service.dto.internal.AssistantActivity
 import io.uliss.note_service.dto.internal.AssistantStreamEvent
@@ -7,16 +10,21 @@ import io.uliss.note_service.dto.internal.ChatContext
 import io.uliss.note_service.dto.internal.ChatHistoryCut
 import io.uliss.note_service.dto.internal.ChatTurnRequestResolution
 import io.uliss.note_service.dto.internal.UserBackground
+import io.uliss.note_service.dto.internal.WebSearchEvidence
 import io.uliss.note_service.model.projection.ChatTurnStatus
 import io.uliss.note_service.service.output.AssistantReplyStream
 import io.uliss.note_service.service.tool.NoteSearch
 import io.uliss.note_service.service.tool.NotesSearchProperties
 import io.uliss.note_service.service.tool.NotesSearchTool
+import io.uliss.note_service.service.tool.WebSearchTool
 import io.uliss.note_service.util.ChatPrompts
+import io.uliss.note_service.util.WebSearchReferences
 import org.springframework.ai.chat.client.ChatClient
 import org.springframework.ai.chat.messages.MessageType
+import org.springframework.ai.chat.metadata.FinishReasonCategory
 import org.springframework.ai.chat.model.ChatResponse
 import org.springframework.ai.openai.responses.OpenAiResponsesChatOptions
+import org.springframework.ai.openai.responses.OpenAiResponsesMetadata
 import org.springframework.stereotype.Service
 import reactor.core.Disposable
 import reactor.core.Disposables
@@ -34,6 +42,8 @@ class AssistantService(
     private val chatTurnService: ChatTurnService,
     private val properties: AssistantProperties,
     private val notesSearchProperties: NotesSearchProperties,
+    private val webSearch: OpenAiWebSearch,
+    private val featureFlags: Client,
 ) {
     private val log = AppLogger.of(AssistantService::class)
 
@@ -139,13 +149,18 @@ class AssistantService(
         noteSearch: NoteSearch,
         userBackground: UserBackground?,
     ): Flux<AssistantStreamEvent> = Flux.defer {
-        var finalized = false
+        var finishReason = FinishReasonCategory.UNSPECIFIED
+        var providerStatus: String? = null
+        var completedRefusal: String? = null
+        var newWebContext: WebSearchEvidence? = null
+        var finalizedStatus: ChatTurnStatus? = null
         Flux.usingWhen(
             Mono.fromSupplier { StringBuilder() },
             { reply ->
                 // Only the tool emits here, one call at a time on its blocking thread; text never goes through it.
                 val activities = Sinks.many().unicast().onBackpressureBuffer<AssistantStreamEvent>()
-                val tool = NotesSearchTool(
+                val references = WebSearchReferences()
+                val notesTool = NotesSearchTool(
                     chatId = resolution.turn.chatId,
                     search = noteSearch,
                     properties = notesSearchProperties,
@@ -158,14 +173,77 @@ class AssistantService(
                         activities.tryEmitNext(AssistantStreamEvent.Activity(AssistantActivity.THINKING))
                     },
                 )
-                val text = streamProviderTokens(resolution, userBackground, tool)
+                val webSearchEnabled = featureFlags.getBooleanValue(
+                    FeatureFlagKeys.CHAT_WEB_SEARCH, false, ImmutableContext(resolution.turn.userId.toString()),
+                )
+                val webTool = if (webSearchEnabled) WebSearchTool(
+                    chatId = resolution.turn.chatId,
+                    search = webSearch::find,
+                    keepLease = { chatTurnService.extendLease(resolution.turn) },
+                    onSearchStarted = {
+                        activities.tryEmitNext(AssistantStreamEvent.Activity(AssistantActivity.SEARCHING_WEB))
+                    },
+                    onSearchFinished = {
+                        activities.tryEmitNext(AssistantStreamEvent.Activity(AssistantActivity.THINKING))
+                    },
+                    renderEvidence = { evidence ->
+                        newWebContext = evidence
+                        references.renderEvidence(evidence)
+                    },
+                ) else null
+                val text = streamProviderResponses(resolution, userBackground, notesTool, webTool, references)
+                    .handle<String> { response, sink ->
+                        val generation = response.result ?: return@handle
+                        val reason = generation.metadata.finishReasonCategory
+                        if (reason != FinishReasonCategory.UNSPECIFIED) {
+                            finishReason = reason
+                            providerStatus = generation.metadata.get<String>(OpenAiResponsesMetadata.STATUS)
+                            completedRefusal = generation.metadata.get<String>(OpenAiResponsesMetadata.REFUSAL)
+                                ?.takeIf {
+                                    it.isNotBlank() && reason == FinishReasonCategory.FILTERED &&
+                                        providerStatus == "completed"
+                                }
+                        }
+                        generation.output.text?.takeIf(String::isNotEmpty)?.let(sink::next)
+                    }
+                    .concatWith(Mono.defer {
+                        Mono.justOrEmpty(completedRefusal?.takeUnless { reply.trimEnd().endsWith(it.trimEnd()) }?.let {
+                            if (reply.isEmpty()) it else "\n\n$it"
+                        })
+                    })
+                    .map(references::renderChunk)
+                    .filter(String::isNotEmpty)
+                    .concatWith(Mono.fromSupplier(references::finish).filter(String::isNotEmpty))
+                    .onErrorResume { error ->
+                        Mono.fromSupplier(references::finish).filter(String::isNotEmpty).concatWith(Mono.error(error))
+                    }
                     .doOnNext(reply::append)
                     .map<AssistantStreamEvent> { AssistantStreamEvent.AppendText(it) }
                     .doFinally { activities.tryEmitComplete() }
                 Flux.merge(activities.asFlux(), text)
             },
             { reply ->
-                persistAssistantResult(resolution, reply, ChatTurnStatus.COMPLETE).doOnNext { finalized = it }
+                val status = when (finishReason) {
+                    FinishReasonCategory.TRUNCATED, FinishReasonCategory.TOOL_CALL -> interruptedStatus(reply)
+                    FinishReasonCategory.FILTERED ->
+                        if (completedRefusal == null) interruptedStatus(reply) else ChatTurnStatus.COMPLETE
+
+                    FinishReasonCategory.OTHER -> {
+                        val safeStatus = providerStatus.takeIf { it == "incomplete" || it == "completed" } ?: "unknown"
+                        log.warn(
+                            "unknown provider finish reason for chat=${resolution.turn.chatId} turn=${resolution.turn.id} " +
+                                "providerStatus=$safeStatus",
+                            "streamNewGeneration",
+                        )
+                        if (providerStatus == "incomplete") interruptedStatus(reply) else ChatTurnStatus.COMPLETE
+                    }
+
+                    FinishReasonCategory.COMPLETED, FinishReasonCategory.UNSPECIFIED -> ChatTurnStatus.COMPLETE
+                }
+                persistAssistantResult(resolution, reply, status, newWebContext?.takeIf { status == ChatTurnStatus.COMPLETE })
+                    .doOnNext { saved ->
+                        if (saved) finalizedStatus = status
+                    }
             },
             { reply, ex ->
                 log.error(
@@ -176,7 +254,9 @@ class AssistantService(
                 persistAssistantResult(resolution, reply, interruptedStatus(reply))
             },
             { reply -> persistAssistantResult(resolution, reply, interruptedStatus(reply)) },
-        ).concatWith(Mono.defer { if (finalized) Mono.just(AssistantStreamEvent.GenerationCompleted) else lostFenceEvent(resolution) })
+        ).concatWith(Mono.defer {
+            finalizedStatus?.let { Mono.just(it.toReplayEvent()) } ?: lostFenceEvent(resolution)
+        })
     }
 
     /**
@@ -193,19 +273,23 @@ class AssistantService(
             }
         }.subscribeOn(Schedulers.boundedElastic())
 
-    private fun streamProviderTokens(
+    private fun streamProviderResponses(
         resolution: ChatTurnRequestResolution.StartGeneration,
         userBackground: UserBackground?,
         notesSearchTool: NotesSearchTool,
-    ): Flux<String> = Flux.defer {
+        webSearchTool: WebSearchTool?,
+        references: WebSearchReferences,
+    ): Flux<ChatResponse> = Flux.defer {
         val chatId = resolution.turn.chatId
         val cut = resolution.cut
-        val messages = ChatPrompts.replyMessages(userBackground, cut?.notes, resolution.history)
+        val messages = ChatPrompts.replyMessages(userBackground, cut?.notes, resolution.history, resolution.webContext, references)
         logContext(chatId, cut, messages.count { it.messageType != MessageType.SYSTEM })
         chatClient.prompt()
-            .system(ChatPrompts.CHAT_SYSTEM_PROMPT)
+            .system(if (webSearchTool == null) ChatPrompts.CHAT_SYSTEM_PROMPT else ChatPrompts.CHAT_SYSTEM_PROMPT_WITH_WEB)
             .messages(messages)
-            .tools(notesSearchTool)
+            .let { request ->
+                if (webSearchTool == null) request.tools(notesSearchTool) else request.tools(notesSearchTool, webSearchTool)
+            }
             .options(
                 OpenAiResponsesChatOptions.builder()
                     .reasoningEffort(properties.reasoningEffort)
@@ -216,7 +300,6 @@ class AssistantService(
             .stream()
             .chatResponse()
             .doOnNext { logUsage(chatId, it) }
-            .handle { response, sink -> response.result?.output?.text?.takeIf { it.isNotEmpty() }?.let(sink::next) }
     }
 
     /** What the model gets instead of the whole chat; counts only, never the text of messages or notes. */
@@ -227,7 +310,7 @@ class AssistantService(
             "chat=$chatId context boundary=yes notes=${cut.notes.size} noteChars=${cut.notes.sumOf { it.content.length }} " +
                     "overlap=${cut.overlap} tail=${sent - cut.overlap} skipped=${cut.skipped}"
         }
-        log.info(message, "streamProviderTokens")
+        log.info(message, "streamProviderResponses")
     }
 
     /** Only the final stream chunk carries usage; earlier chunks report zero prompt tokens. */
@@ -237,7 +320,7 @@ class AssistantService(
         log.info(
             "chat=$chatId usage prompt=${usage.promptTokens} cached=${usage.cacheReadInputTokens ?: 0} " +
                     "completion=${usage.completionTokens}",
-            "streamProviderTokens",
+            "streamProviderResponses",
         )
     }
 
@@ -246,6 +329,7 @@ class AssistantService(
         resolution: ChatTurnRequestResolution.StartGeneration,
         content: StringBuilder,
         status: ChatTurnStatus,
+        webContext: WebSearchEvidence? = null,
     ): Mono<Boolean> = Mono.fromCallable {
         chatTurnService.finishGenerationAttempt(
             userId = resolution.turn.userId,
@@ -254,6 +338,7 @@ class AssistantService(
             attempt = resolution.turn.attempt,
             content = content.toString(),
             status = status,
+            webContext = webContext,
         ).also { saved ->
             if (!saved) {
                 log.info(

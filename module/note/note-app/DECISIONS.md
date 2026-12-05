@@ -1068,3 +1068,64 @@ one it replaces. Format: see the repository `AGENTS.md` ("Architecture decisions
 - **Consequences:** Ordinary automated checks need no provider credential. Quality comparisons include individual
   criteria and replies alongside overall averages. Local reports can be linked to a PR without publishing model text.
 - **Source:** Task `2026-12-03-note-prompt-eval.md`.
+
+## 2026-12-04 — Finalize chat replies from the provider's terminal generation
+
+- **Decision:** Preserve Spring AI's last informative finish category across streamed chunks. Save truncated or
+  interrupted text as `PARTIAL` and an interruption without text as `FAILED`. A completed provider refusal is a
+  completed chat reply. A tool request can lead to another generation before the turn finishes.
+- **Consequences:** Publish the saved status through the existing SSE events. Record unknown provider finish
+  categories with technical identifiers and status only. The existing error, cancellation, and fencing paths apply.
+- **Source:** Task `2026-12-04-chat-web-search.md`.
+
+## 2026-12-04 — Isolate public web search within a chat attempt
+
+- **Decision:** Expose `searchWeb` as a local chat tool with one external search per attempt. Send the public
+  phrase to a dedicated Responses model with OpenAI's hosted search, a 15-second timeout and no SDK retries.
+  Keep the main model's settings. Resolve numbered Markdown citations on the server from the tool's URL annotations.
+- **Consequences:** Separate tool rounds cannot reset the search budget. The main conversation is kept out of the
+  search request. Spring AI 2.1 applies SDK retries at model construction, so search has its own SDK client.
+- **Source:** Task `2026-12-04-chat-web-search.md`.
+
+## 2026-12-04 — Store public evidence with its chat turn
+
+- **Decision:** Save bounded web evidence in the owning turn after a successful fenced completion. Include it beside
+  the turn's messages in the ordinary chat history window and charge it against that window's character budget.
+- **Consequences:** Follow-up questions can cite saved evidence. The browser and summary worker continue to receive
+  ordinary chat messages. The summary boundary limits what the chat model receives without deleting saved evidence.
+- **Source:** Task `2026-12-04-chat-web-search.md`.
+
+## 2026-12-04 — Keep source annotations attached to their original web text
+
+- **Decision:** Read the native Responses output for the isolated web request, using the OpenAI client configured
+  from Spring AI properties. Citation offsets are local to an output text part. Resolve them before grouping by URL.
+  Expand numbered references to inline Markdown during streaming, including before transport interruptions.
+- **Consequences:** Each citation points to an annotated source. Saved evidence enters subsequent Responses
+  requests as assistant history. The main conversation and its tool loop continue to use Spring AI.
+- **Source:** Task `2026-12-04-chat-web-search.md`.
+
+## 2026-12-04 — Make external chat search opt-in
+
+- **Decision:** Evaluate `chat-web-search` with the turn owner's ID once per generation attempt, defaulting to off.
+  Add the web tool and its instructions only when enabled. The flag is server-side.
+- **Consequences:** Disabling the flag stops new attempts from making metered web calls while leaving notes search
+  and previously retrieved evidence available.
+- **Source:** Task `2026-12-04-chat-web-search.md`.
+
+## 2026-12-04 — Keep source URLs in the original cited reply
+
+- **Context:** This narrows the earlier decision to let follow-up replies cite saved evidence.
+- **Decision:** Render a clickable link while the lookup result is in memory. Persist factual excerpts, source titles,
+  and retrieval time without URLs. Remove generated web links from the model's copy of assistant history.
+- **Consequences:** The original reply keeps its links in chat history. Follow-ups can reuse the facts without a new
+  lookup and without generating another link. Previously saved evidence is stripped when used by the model.
+- **Source:** Task `2026-12-04-chat-web-search.md`.
+
+## 2026-12-04 — Delimit inserted chat and note prompt context
+
+- **Decision:** Preserve provider message roles for chat replies. Use XML-style delimiters for inserted reference
+  material and text transcripts in summary requests, indicating who wrote each transcript message. Escape markup
+  characters in inserted text and keep block boundaries on separate lines.
+- **Consequences:** Prompt formatting makes transcript and reference boundaries explicit without changing the note
+  output format or the diagnostic log configuration.
+- **Source:** Task `2026-12-04-chat-web-search.md`.

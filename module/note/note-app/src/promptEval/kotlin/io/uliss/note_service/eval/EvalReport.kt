@@ -117,8 +117,8 @@ object EvalReport {
                 val rows = results.filter { it.variant == variant.id }
                 appendLine(averages(rows).entries.joinToString(" · ") { "${it.key}: ${score(it.value)}" })
                 appendLine()
-                appendLine("| Scenario | Repeat | Grades (0–2) | Search | Schema | Total / first text (ms) | Input / output / cached tokens |")
-                appendLine("|---|---:|---|---|---|---|---|")
+                appendLine("| Scenario | Repeat | Grades (0–2) | Notes search | Web requests | Schema | Total / first text (ms) | Input / output / cached tokens |")
+                appendLine("|---|---:|---|---|---:|---|---|---|")
                 for (row in rows.sortedWith(compareBy(EvalResult::scenario, EvalResult::repeat))) {
                     val grades = row.error ?: row.grades.joinToString(", ") { "${it.criterion} ${it.score}" }
                     val details = "${row.scenario}-${variant.id}-${row.repeat}.json"
@@ -128,7 +128,8 @@ object EvalReport {
                         "${it.input ?: "—"} / ${it.output ?: "—"} / ${it.cachedInput ?: "—"}"
                     }.ifEmpty { "—" }
                     val total = row.answers.sumOf { it.elapsedMs }
-                    appendLine("| [${row.scenario}]($details) | ${row.repeat} | $grades | ${row.searchMet ?: "—"} | $schema | $total / $first | $tokens |")
+                    val webRequests = row.answers.sumOf { it.webQueries.size }
+                    appendLine("| [${row.scenario}]($details) | ${row.repeat} | $grades | ${row.searchMet ?: "—"} | $webRequests | $schema | $total / $first | $tokens |")
                 }
                 for (row in rows.filter { it.answers.isNotEmpty() }) {
                     appendLine()

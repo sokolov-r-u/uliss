@@ -8,7 +8,7 @@ cmd=$(jq -r '.tool_input.command // empty' <<<"$input")
 cwd=$(jq -r '.cwd // empty' <<<"$input")
 [ -z "$cmd" ] && exit 0
 
-if ! decision=$(printf '%s' "$cmd" | perl "$(dirname "$0")/bash-guard.pl" "${cwd:-.}"); then
+if ! decision=$(printf '%s' "$cmd" | perl "$(dirname "$0")/bash-guard.pl" "${cwd:-.}" "$@"); then
   echo "Blocked by .claude/hooks/bash-guard.sh: the guard itself failed; fix .claude/hooks/bash-guard.pl." >&2
   exit 2
 fi

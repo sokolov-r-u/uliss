@@ -5,9 +5,12 @@ import com.sun.net.httpserver.HttpServer
 import io.uliss.note_service.dto.internal.NoteAddendumDraft
 import io.uliss.note_service.dto.internal.NoteBodyDraft
 import io.uliss.note_service.dto.internal.NoteDraft
+import io.uliss.note_service.dto.internal.WebSearchSource
 import io.uliss.note_service.repository.RetrievedChunk
+import io.uliss.note_service.service.OpenAiWebSearch
 import io.uliss.note_service.service.tool.NotesSearchProperties
 import io.uliss.note_service.service.tool.NotesSearchTool
+import io.uliss.note_service.util.WebSearchReferences
 import org.junit.jupiter.api.Test
 import org.springframework.ai.audio.transcription.TranscriptionModel
 import org.springframework.ai.chat.client.ChatClient
@@ -16,22 +19,29 @@ import org.springframework.ai.chat.model.ChatModel
 import org.springframework.ai.embedding.EmbeddingModel
 import org.springframework.ai.model.openai.autoconfigure.OpenAiAudioTranscriptionAutoConfiguration
 import org.springframework.ai.model.openai.autoconfigure.OpenAiChatAutoConfiguration
+import org.springframework.ai.model.openai.autoconfigure.OpenAiCommonProperties
+import org.springframework.ai.model.openai.autoconfigure.OpenAiConnectionDetails
 import org.springframework.ai.model.openai.autoconfigure.OpenAiEmbeddingAutoConfiguration
 import org.springframework.ai.model.openai.autoconfigure.OpenAiResponsesChatAutoConfiguration
+import org.springframework.ai.model.openai.autoconfigure.OpenAiResponsesChatProperties
 import org.springframework.ai.model.tool.autoconfigure.ToolCallingAutoConfiguration
 import org.springframework.ai.openai.OpenAiAudioTranscriptionModel
 import org.springframework.ai.openai.OpenAiEmbeddingModel
 import org.springframework.ai.openai.responses.OpenAiResponsesChatModel
 import org.springframework.ai.openai.responses.OpenAiResponsesChatOptions
+import org.springframework.ai.openai.responses.OpenAiResponsesMetadata
+import org.springframework.ai.chat.metadata.FinishReasonCategory
 import org.springframework.ai.openai.responses.OpenAiResponsesException
 import org.springframework.boot.autoconfigure.AutoConfigurations
 import org.springframework.boot.env.YamlPropertySourceLoader
 import org.springframework.boot.test.context.runner.ApplicationContextRunner
+import org.springframework.context.ApplicationContext
 import org.springframework.core.io.FileSystemResource
 import reactor.test.StepVerifier
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
 import java.net.InetSocketAddress
+import java.time.Clock
 import java.time.Duration
 import java.time.Instant
 import java.util.UUID
@@ -119,6 +129,11 @@ class OpenAiResponsesContractTest {
                 .block(Duration.ofSeconds(10))
             val responses = assertNotNull(chunks)
             assertEquals(
+                FinishReasonCategory.COMPLETED,
+                responses.mapNotNull { it.result?.metadata?.finishReasonCategory }
+                    .last { it != FinishReasonCategory.UNSPECIFIED },
+            )
+            assertEquals(
                 listOf("I found", " Satori."),
                 responses.mapNotNull { it.result?.output?.text?.takeIf(String::isNotEmpty) },
             )
@@ -149,6 +164,169 @@ class OpenAiResponsesContractTest {
             val toolOutput = continuation.body.path("input").first { it.path("type").asString() == "function_call_output" }
             assertEquals("call_test", toolOutput.path("call_id").asString())
             assertTrue(toolOutput.path("output").asString().contains("Loves Satori."))
+        }
+    }
+
+    @Test
+    fun `Responses exposes truncation and the text of a completed refusal in the terminal metadata`() {
+        val incomplete = response("resp_incomplete", emptyList()) + mapOf(
+            "status" to "incomplete",
+            "incomplete_details" to mapOf("reason" to "max_output_tokens"),
+        )
+        val refusal = json.readTree(
+            """{"type":"message","id":"msg_test","role":"assistant","status":"completed","content":[{"type":"refusal","refusal":"I can't help with that."}]}"""
+        )
+        val replies = listOf(
+            sse(event("response.incomplete", 0, "response" to incomplete)),
+            sse(event("response.completed", 0, "response" to response("resp_refusal", listOf(refusal)))),
+        )
+        withResponses("text/event-stream", replies) { client, _ ->
+            val terminals = replies.map {
+                client.prompt().user("Question").stream().chatResponse()
+                    .mapNotNull { it.result?.metadata }
+                    .filter { it.finishReasonCategory != FinishReasonCategory.UNSPECIFIED }
+                    .blockLast(Duration.ofSeconds(5))
+            }
+            val (truncated, filtered) = terminals.map { assertNotNull(it) }
+            assertEquals(FinishReasonCategory.TRUNCATED, truncated.finishReasonCategory)
+            assertEquals(FinishReasonCategory.FILTERED, filtered.finishReasonCategory)
+            assertEquals("completed", filtered.get<String>(OpenAiResponsesMetadata.STATUS))
+            assertEquals("I can't help with that.", filtered.get<String>(OpenAiResponsesMetadata.REFUSAL))
+        }
+    }
+
+    @Test
+    fun `the isolated search request returns only usable annotated evidence`() {
+        val searchCall = json.readTree(
+            """{"type":"web_search_call","id":"ws_test","status":"completed","action":{"type":"search","query":"Satori 1971 release date"}}"""
+        )
+        val citedMessage = json.readTree(
+            """{"type":"message","id":"msg_test","role":"assistant","status":"completed","content":[{"type":"output_text","text":"Satori was released in 1971.","annotations":[{"type":"url_citation","start_index":0,"end_index":28,"title":"Album catalog","url":"https://catalog.example/satori"},{"type":"url_citation","start_index":0,"end_index":28,"title":"Invalid","url":"file:///local/catalog"}]}]}"""
+        )
+        val cited = json.writeValueAsString(response("resp_cited", listOf(searchCall, citedMessage)))
+        val unsourced = json.writeValueAsString(response("resp_unsourced", listOf(searchCall, outputMessage("No evidence."))))
+        withResponsesContext("application/json", listOf(cited, unsourced)) { context, requests ->
+            val search = webSearch(context)
+
+            val evidence = assertNotNull(search.find("Satori 1971 release date"))
+            assertEquals("Satori was released in 1971.", evidence.text)
+            assertEquals(
+                listOf(WebSearchSource("Album catalog", "https://catalog.example/satori", evidence.text)),
+                evidence.sources,
+            )
+            assertEquals(Instant.EPOCH, evidence.retrievedAt)
+            assertEquals(null, search.find("another release date"))
+
+            val first = requests.first().body
+            assertEquals("web_search", first.at("/tools/0/type").asString())
+            assertEquals(1, first.path("tools").size())
+            assertEquals(1, first.path("max_tool_calls").asInt())
+            assertEquals("required", first.path("tool_choice").asString())
+            assertEquals(1, first.path("input").size())
+            assertEquals("Satori 1971 release date", first.at("/input/0/content").asString())
+            assertEquals(2, requests.size)
+        }
+    }
+
+    @Test
+    fun `a transient web search error never spends the inherited Responses retries`() {
+        val reply = json.writeValueAsString(response("resp_unexpected_retry", emptyList()))
+        withResponsesContext("application/json", listOf(null, reply), maxRetries = 2) { context, requests ->
+            assertFailsWith<RuntimeException> { webSearch(context).find("Satori release date") }
+            assertEquals(1, requests.size)
+        }
+    }
+
+    @Test
+    fun `each citation range stays attached to its source when evidence is rendered`() {
+        val searchCall = json.readTree(
+            """{"type":"web_search_call","id":"ws_test","status":"completed","action":{"type":"search","query":"Satori publication"}}"""
+        )
+        val title = "The original catalog calls the album Satori."
+        val date = "The reissue was announced in 2019."
+        val answer = "$title $date"
+        val message = json.valueToTree<JsonNode>(mapOf(
+            "type" to "message", "id" to "msg_test", "role" to "assistant", "status" to "completed",
+            "content" to listOf(mapOf(
+                "type" to "output_text", "text" to answer, "annotations" to listOf(
+                    mapOf("type" to "url_citation", "title" to "Catalog", "url" to "https://example.test/title",
+                        "start_index" to 0, "end_index" to title.length),
+                    mapOf("type" to "url_citation", "title" to "Catalog", "url" to "https://example.test/date",
+                        "start_index" to title.length + 1, "end_index" to answer.length),
+                ),
+            )),
+        ))
+        withResponsesContext("application/json", listOf(json.writeValueAsString(response("resp_citations", listOf(searchCall, message))))) {
+            context, _ ->
+            val evidence = assertNotNull(webSearch(context).find("Satori publication"))
+            assertEquals(listOf(title, date), evidence.sources.map(WebSearchSource::excerpt))
+            val blocks = WebSearchReferences().renderEvidence(evidence)
+            assertTrue(blocks.contains("[1][web-source-1] — Catalog\n$title"))
+            assertTrue(blocks.contains("[2][web-source-2] — Catalog\n$date"))
+            assertFalse(evidence.toString().contains(title))
+            assertFalse(evidence.toString().contains("https://example.test/"))
+        }
+    }
+
+    @Test
+    fun `citation offsets are local to each text part of a Responses result`() {
+        val searchCall = json.readTree("""{"type":"web_search_call","id":"ws_test","status":"completed"}""")
+        val first = "The original record came out in 1971."
+        val second = "The new catalog lists Atlantic as publisher."
+        val content = listOf(first, second).mapIndexed { index, text ->
+            mapOf("type" to "output_text", "text" to text, "annotations" to listOf(
+                mapOf("type" to "url_citation", "title" to "Catalog", "url" to "https://example.test/$index",
+                    "start_index" to 0, "end_index" to text.length),
+            ))
+        }
+        val output = json.valueToTree<JsonNode>(mapOf(
+            "type" to "message", "id" to "msg_test", "role" to "assistant", "status" to "completed", "content" to content,
+        ))
+        val jsonBody = json.writeValueAsString(response("resp_multipart", listOf(searchCall, output)))
+        withResponsesContext("application/json", listOf(jsonBody)) { context, _ ->
+            val evidence = assertNotNull(webSearch(context).find("Satori publication"))
+            assertEquals(listOf(first, second), evidence.sources.map(WebSearchSource::excerpt))
+        }
+    }
+
+    @Test
+    fun `a citation range that contains only the provider link keeps the preceding claim`() {
+        val searchCall = json.readTree("""{"type":"web_search_call","id":"ws_test","status":"completed"}""")
+        val claims = listOf("Альбом вышел в 1971 году.", "Первое издание выпустил лейбл «Берег».")
+        val urls = listOf("https://example.test/date", "https://example.test/release", "https://example.test/label")
+        val markers = urls.map { "([example.test]($it))" }
+        val answer = "${claims.first()} ${markers[0]} ${markers[1]} ${claims.last()} ${markers[2]}"
+        val annotations = markers.mapIndexed { index, marker ->
+            val start = answer.indexOf(marker)
+            mapOf("type" to "url_citation", "title" to "Catalog", "url" to urls[index],
+                "start_index" to start, "end_index" to start + marker.length)
+        }
+        val message = json.valueToTree<JsonNode>(mapOf(
+            "type" to "message", "id" to "msg_test", "role" to "assistant", "status" to "completed",
+            "content" to listOf(mapOf("type" to "output_text", "text" to answer, "annotations" to annotations)),
+        ))
+        withResponsesContext("application/json", listOf(json.writeValueAsString(response("resp_marker", listOf(searchCall, message))))) {
+            context, _ ->
+            val evidence = assertNotNull(webSearch(context).use { it.find("Satori publication") })
+            assertEquals(listOf(claims.first(), claims.first(), claims.last()), evidence.sources.map(WebSearchSource::excerpt))
+        }
+    }
+
+    @Test
+    fun `the fallback for a citation without a range excludes unrelated output text`() {
+        val searchCall = json.readTree("""{"type":"web_search_call","id":"ws_test","status":"completed"}""")
+        val output = json.readTree(
+            """{"type":"message","id":"msg_test","role":"assistant","status":"completed","content":[
+                {"type":"output_text","text":"The album was released in 1971.","annotations":[
+                    {"type":"url_citation","title":"Catalog","url":"https://example.test/album","start_index":0,"end_index":0}]},
+                {"type":"output_text","text":"An unsourced guess about the producer.","annotations":[]}
+            ]}"""
+        )
+        val jsonBody = json.writeValueAsString(response("resp_no_range", listOf(searchCall, output)))
+        withResponsesContext("application/json", listOf(jsonBody)) { context, _ ->
+            val evidence = assertNotNull(webSearch(context).use { it.find("Satori publication") })
+            assertEquals("The album was released in 1971.", evidence.text)
+            assertFalse(WebSearchReferences().renderEvidence(evidence).contains("unsourced guess"))
         }
     }
 
@@ -240,6 +418,25 @@ class OpenAiResponsesContractTest {
         modelOverride: String? = null,
         beforeReply: () -> Unit = {},
         test: (ChatClient, LinkedBlockingQueue<Request>) -> Unit,
+    ) = withResponsesContext(contentType, responses, maxRetries, timeout, modelOverride, beforeReply) { context, requests ->
+        test(ChatClientConfig().chatClient(ChatClient.builder(context.getBean(ChatModel::class.java))), requests)
+    }
+
+    private fun webSearch(context: ApplicationContext) = OpenAiWebSearch(
+        context.getBean(OpenAiConnectionDetails::class.java),
+        context.getBean(OpenAiCommonProperties::class.java),
+        context.getBean(OpenAiResponsesChatProperties::class.java),
+        Clock.fixed(Instant.EPOCH, java.time.ZoneOffset.UTC),
+    )
+
+    private fun withResponsesContext(
+        contentType: String,
+        responses: List<String?>,
+        maxRetries: Int = 0,
+        timeout: Duration = Duration.ofSeconds(5),
+        modelOverride: String? = null,
+        beforeReply: () -> Unit = {},
+        test: (ApplicationContext, LinkedBlockingQueue<Request>) -> Unit,
     ) {
         val requests = LinkedBlockingQueue<Request>()
         val remaining = ArrayDeque(responses)
@@ -268,8 +465,7 @@ class OpenAiResponsesContractTest {
                 "spring.ai.openai.responses.timeout=$timeout",
                 "spring.ai.openai.responses.max-retries=$maxRetries",
             ).run { context ->
-                val client = ChatClientConfig().chatClient(ChatClient.builder(context.getBean(ChatModel::class.java)))
-                test(client, requests)
+                test(context, requests)
             }
         } finally {
             server.stop(0)

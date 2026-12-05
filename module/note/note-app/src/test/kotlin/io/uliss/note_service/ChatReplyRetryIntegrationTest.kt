@@ -20,6 +20,8 @@ import org.mockito.Mockito
 import org.springframework.ai.chat.client.ChatClient
 import org.springframework.ai.chat.messages.AssistantMessage
 import org.springframework.ai.chat.messages.Message
+import org.springframework.ai.chat.metadata.ChatGenerationMetadata
+import org.springframework.ai.chat.metadata.FinishReasonCategory
 import org.springframework.ai.chat.model.ChatResponse
 import org.springframework.ai.chat.model.Generation
 import org.springframework.ai.openai.responses.OpenAiResponsesChatOptions
@@ -133,6 +135,34 @@ class ChatReplyRetryIntegrationTest : NoteIntegrationTest() {
 
         retry(userId, chat.id, turnId, partial.id).asyncDispatch().andExpect { status { isOk() } }
 
+        assertEquals("Whole", reply(turnId).content)
+        assertEquals(ChatMessageStatus.COMPLETE, reply(turnId).status)
+    }
+
+    @Test
+    fun `a truncated provider response sends the saved partial status and remains retryable`() {
+        val userId = UUID.randomUUID()
+        val chat = chatRepository.save(ChatEntity(userId, "Truncated"))
+        val truncated = ChatResponse(listOf(Generation(
+            AssistantMessage(""),
+            ChatGenerationMetadata.builder().finishReasonCategory(FinishReasonCategory.TRUNCATED).build(),
+        )))
+        provider(text("Half").concatWithValues(truncated), text("Whole"))
+
+        val response = mockMvc.post("/note/chats/${chat.id}/messages") {
+            with(jwt().jwt { it.claim("userId", userId.toString()) })
+            header("Idempotency-Key", UUID.randomUUID())
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"content":"Question"}"""
+        }.asyncDispatch().andExpect {
+            content { string(Matchers.containsString("event:error\ndata: PARTIAL")) }
+        }.andReturn().response
+        val turnId = UUID.fromString(response.getHeader("Chat-Turn-Id"))
+        val partial = reply(turnId)
+        assertEquals(ChatMessageStatus.PARTIAL, partial.status)
+        assertEquals("Half", partial.content)
+
+        retry(userId, chat.id, turnId, partial.id).asyncDispatch().andExpect { status { isOk() } }
         assertEquals("Whole", reply(turnId).content)
         assertEquals(ChatMessageStatus.COMPLETE, reply(turnId).status)
     }

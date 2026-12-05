@@ -3,6 +3,7 @@ package io.uliss.note_service.eval
 import com.sun.net.httpserver.HttpServer
 import io.uliss.note_service.eval.config.EvalApi
 import io.uliss.note_service.eval.dto.EvalAnswer
+import io.uliss.note_service.eval.dto.EvalCorpus
 import io.uliss.note_service.eval.dto.EvalGrade
 import io.uliss.note_service.eval.dto.EvalScenario
 import io.uliss.note_service.eval.dto.EvalVariant
@@ -18,6 +19,7 @@ import kotlin.test.assertTrue
 import org.junit.jupiter.api.Test
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
+import tools.jackson.module.kotlin.KotlinModule
 
 class PromptEvalWireTest {
     private val json = JsonMapper.builder().build()
@@ -85,6 +87,87 @@ class PromptEvalWireTest {
             assertTrue(body.path("messages").toString().contains(ChatPrompts.CHAT_SYSTEM_PROMPT.take(60)))
             assertTrue(body.at("/tools/0/function/parameters/properties").has("query"))
             assertTrue(calls.last().second.path("messages").toString().contains("Liked the pauses"))
+        }
+    }
+
+    @Test
+    fun `standard Responses evaluation sends only notes search and the regular chat prompt`() {
+        val api = EvalApi.RESPONSES
+        val scenario = EvalScenario("standard", ScenarioKind.CHAT, "A fact", listOf("What is 2 + 2?"), guidance = "Four.")
+        withWire(api, listOf("text/event-stream" to responsesTextStream("answer", "Four."))) { client, calls ->
+            val answers = mutableListOf<EvalAnswer>()
+            EvalGenerator(client, variant(api), json).generate(scenario, answers::add)
+
+            val body = calls.single().second
+            assertEquals(listOf("searchNotes"), body.path("tools").toList().map { it.path("name").asString() })
+            assertEquals(ChatPrompts.CHAT_SYSTEM_PROMPT, answers.single().prompt.first { it.role == "SYSTEM" }.text)
+        }
+    }
+
+    @Test
+    fun `the web corpus records one fixed search and reuses the evidence on a follow up`() {
+        val corpusJson = JsonMapper.builder().addModule(KotlinModule.Builder().build()).build()
+        val corpus = requireNotNull(javaClass.getResourceAsStream("/web-search-scenarios.json")).use {
+            corpusJson.readValue(it, EvalCorpus::class.java)
+        }
+        val scenario = corpus.scenarios.first { it.id == "unknown-album-follow-up" }
+        val source = requireNotNull(scenario.webEvidence).sources.single()
+        val toolCall = json.readTree(
+            """{"type":"function_call","id":"fc_test","call_id":"call_test","name":"searchWeb","arguments":"{\"query\":\"Маяк над водой дата релиза\"}","status":"completed"}"""
+        )
+        val firstAnswer = "Альбом вышел 13 мая 2004 года [1][web-source-1]."
+        val secondAnswer = "На лейбле «Берег»."
+        val api = EvalApi.RESPONSES
+        val replies = listOf(
+            responsesStream("search", toolCall),
+            responsesTextStream("first", firstAnswer),
+            responsesTextStream("second", secondAnswer),
+        ).map { "text/event-stream" to it }
+
+        withWire(api, replies) { client, calls ->
+            val answers = mutableListOf<EvalAnswer>()
+            EvalGenerator(client, variant(api), json, fixtureWebSearch = true).generate(scenario, answers::add)
+
+            assertEquals(2, answers.size)
+            val tools = calls.first().second.path("tools").toList().map { it.path("name").asString() }
+            assertEquals(listOf("searchNotes", "searchWeb"), tools)
+            assertEquals(listOf("Маяк над водой дата релиза"), answers.flatMap(EvalAnswer::webQueries))
+            assertTrue(answers.first().webResults.single().contains("13 мая 2004 года"))
+            assertTrue(answers.first().text.contains("[1](<${source.url}>)"))
+            assertEquals(secondAnswer, answers.last().text)
+            assertTrue(requireNotNull(source.url) !in calls.last().second.path("input").toString())
+            assertTrue("[web-source-1]" !in calls.last().second.path("input").toString())
+            assertTrue(calls.last().second.path("input").toString().contains("вышел 13 мая 2004 года на лейбле"))
+            val evidenceItem = calls.last().second.path("input").single { it.toString().contains("Public web evidence") }
+            assertEquals("assistant", evidenceItem.path("role").asString())
+            assertTrue("<web_evidence>" in evidenceItem.toString())
+            assertTrue(calls.elementAt(1).second.path("input").any {
+                it.path("type").asString() == "function_call_output" && "<web_evidence>" in it.path("output").asString()
+            })
+            assertEquals(3, calls.size)
+        }
+    }
+
+    @Test
+    fun `web evaluation exposes search even when the fixture has no evidence`() {
+        val api = EvalApi.RESPONSES
+        val scenario = EvalScenario("empty-web", ScenarioKind.CHAT, "A fact", listOf("Check the release date."), guidance = "Unconfirmed.")
+        val toolCall = json.readTree(
+            """{"type":"function_call","id":"fc_test","call_id":"call_test","name":"searchWeb","arguments":"{\"query\":\"release date\"}","status":"completed"}""",
+        )
+        val replies = listOf(
+            "text/event-stream" to responsesStream("search", toolCall),
+            "text/event-stream" to responsesTextStream("answer", "Unconfirmed."),
+        )
+        withWire(api, replies) { client, calls ->
+            val answers = mutableListOf<EvalAnswer>()
+            EvalGenerator(client, variant(api), json, fixtureWebSearch = true).generate(scenario, answers::add)
+
+            assertEquals(listOf("release date"), answers.single().webQueries)
+            assertTrue(calls.last().second.path("input").any {
+                it.path("type").asString() == "function_call_output" &&
+                    "Web search could not confirm the requested fact." in it.path("output").asString()
+            })
         }
     }
 
@@ -192,4 +275,28 @@ class PromptEvalWireTest {
     )
 
     private fun completionStream(vararg events: String) = events.joinToString("") { "data: $it\n\n" } + "data: [DONE]\n\n"
+
+    private fun responsesTextStream(id: String, text: String): String {
+        val output = json.readTree(summaryResponse(EvalApi.RESPONSES, text)).at("/output/0")
+        return responsesStream(id, output, text)
+    }
+
+    private fun responsesStream(id: String, output: JsonNode, text: String? = null): String {
+        fun response(items: List<JsonNode>) = mapOf(
+            "id" to "resp_$id", "object" to "response", "model" to "gpt-5.6-luna",
+            "created_at" to 1, "status" to "completed", "output" to items,
+        )
+        val events = buildList {
+            add(mapOf("type" to "response.created", "response" to response(emptyList())))
+            text?.let {
+                add(mapOf("type" to "response.output_text.delta", "item_id" to "msg_test",
+                    "output_index" to 0, "content_index" to 0, "delta" to it))
+            }
+            add(mapOf("type" to "response.output_item.done", "output_index" to 0, "item" to output))
+            add(mapOf("type" to "response.completed", "response" to response(listOf(output))))
+        }
+        return events.mapIndexed { index, event ->
+            "data: ${json.writeValueAsString(event + ("sequence_number" to index))}\n\n"
+        }.joinToString("")
+    }
 }

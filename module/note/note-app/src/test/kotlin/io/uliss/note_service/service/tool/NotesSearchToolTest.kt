@@ -37,14 +37,16 @@ class NotesSearchToolTest {
     fun `search passes the configured limits and renders each note with its title and date`() {
         val tool = tool { query, limit, minSimilarity ->
             calls += "search:$query:$limit:$minSimilarity"
-            listOf(chunk("Satori", "Heavy Japanese psych from 1971."), chunk(null, "Bowie's Low feels cold."))
+            listOf(chunk("Satori", "\nHeavy Japanese psych from 1971.\n \n"), chunk(null, "Bowie's Low feels cold."))
         }
 
         val result = tool.searchNotes("  music taste  ")
 
         assertEquals(listOf("started", "search:music taste:4:0.65", "finished"), calls)
-        assertTrue(result.startsWith(ChatPrompts.NOTES_SEARCH_RESULTS_HEADER))
+        assertTrue(result.startsWith("<search_notes_result>\n${ChatPrompts.NOTES_SEARCH_RESULTS_HEADER}"))
+        assertTrue(result.endsWith("\n</search_notes_result>"))
         assertTrue(result.contains("[Note \"Satori\", 2026-10-15]\nHeavy Japanese psych from 1971."))
+        assertTrue("1971.\n\n[Note (untitled)" in result)
         assertTrue(result.contains("[Note (untitled), 2026-10-15]\nBowie's Low feels cold."))
     }
 

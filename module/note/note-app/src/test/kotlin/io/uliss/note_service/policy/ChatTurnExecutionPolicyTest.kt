@@ -13,6 +13,18 @@ import kotlin.test.assertEquals
 class ChatTurnExecutionPolicyTest {
 
     @Test
+    fun `a turn lease covers web search when it takes longer than the embedding budget`() {
+        val common = OpenAiCommonProperties().apply {
+            timeout = Duration.ofSeconds(2)
+            maxRetries = 0
+        }
+        val budget = OpenAiCallBudget(common, OpenAiResponsesChatProperties(), OpenAiEmbeddingProperties())
+        val policy = ChatTurnExecutionPolicy(budget, ChatTurnProperties(leaseSafetyFactor = 1.0))
+
+        assertEquals(Duration.ofSeconds(17), policy.lease)
+    }
+
+    @Test
     fun `a turn lease covers the Responses round and the embedding before a tool continuation`() {
         ApplicationContextRunner()
             .withUserConfiguration(ChatTurnExecutionPolicy::class.java, OpenAiCallBudget::class.java)

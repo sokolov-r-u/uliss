@@ -2,6 +2,7 @@ package io.uliss.note_service.eval.dto
 
 import io.uliss.note_service.dto.internal.ChatContextNote
 import io.uliss.note_service.dto.internal.UserBackground
+import io.uliss.note_service.dto.internal.WebSearchEvidence
 import io.uliss.note_service.model.ChatMessageEntity
 import io.uliss.note_service.repository.RetrievedChunk
 import java.time.Instant
@@ -20,6 +21,7 @@ data class EvalScenario(
     val expectSearch: Boolean? = null,
     val userTitle: String? = null,
     val guidance: String,
+    val webEvidence: WebSearchEvidence? = null,
 ) {
     fun history(chatId: UUID): List<ChatMessageEntity> = history.map { it.message(chatId) }
 
