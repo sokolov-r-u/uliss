@@ -19,6 +19,7 @@ class EvalClients(
     model: String,
     overrides: Map<String, Any> = emptyMap(),
     useNoteDefaults: Boolean = true,
+    useConfiguredTemperature: Boolean = true,
 ) : AutoCloseable {
     private val context = AnnotationConfigApplicationContext()
 
@@ -42,7 +43,8 @@ class EvalClients(
             "$chat.timeout" to environment.getRequiredProperty("$responses.timeout"),
             "$chat.max-retries" to environment.getRequiredProperty("$responses.max-retries"),
         ) else mapOf("$responses.timeout" to "60s", "$responses.max-retries" to 2)
-        environment.propertySources.addFirst(MapPropertySource("promptEval", settings + overrides))
+        val temperatureOverrides = if (useConfiguredTemperature) emptyMap() else mapOf("$responses.temperature" to "")
+        environment.propertySources.addFirst(MapPropertySource("promptEval", settings + overrides + temperatureOverrides))
         context.register(
             ToolCallingAutoConfiguration::class.java,
             OpenAiChatAutoConfiguration::class.java,

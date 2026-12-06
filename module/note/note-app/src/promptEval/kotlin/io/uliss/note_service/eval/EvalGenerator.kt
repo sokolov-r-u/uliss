@@ -116,7 +116,10 @@ class EvalGenerator(
             .system(system)
             .messages(messages)
             .tools(*callbacks.toTypedArray())
-            .options(variant.api.options(variant.model, variant.chatEffort, variant.chatVerbosity, chatId.toString()))
+            .options(variant.api.options(
+                variant.model, variant.chatEffort, variant.chatVerbosity, chatId.toString(),
+                temperature = variant.settings["chat-temperature"]?.toDouble(),
+            ))
             .stream().chatResponse()
             .doOnNext { response ->
                 EvalUsage.from(response.metadata.usage)?.let { usage = it }

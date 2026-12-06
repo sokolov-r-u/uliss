@@ -55,6 +55,26 @@ directory if the revisions are checked out in different directories.
 ./gradlew :note:promptEvalHistory --args='link-pr CANDIDATE_RUN https://github.com/sokolov-r-u/uliss/pull/NUMBER'
 ```
 
+For a focused run on Responses, select `chat` (single-turn and dialogue) or `summary`. For example,
+use separate runs with the same judge and settings to try a chat temperature:
+
+```bash
+PROMPT_EVAL_JUDGE_MODEL=gpt-6-luna ./gradlew :note:promptEval --args='chat --repeats=3 --parallelism=2 --description="Luna 6 · default temperature"'
+PROMPT_EVAL_JUDGE_MODEL=gpt-6-luna ./gradlew :note:promptEval --args='chat --repeats=3 --parallelism=2 --temperature=0.7 --description="Luna 6 · temperature 0.7"'
+./gradlew :note:promptEval --args='summary'
+```
+
+The optional chat temperature requires reasoning effort `none`. Omitting it in chat mode leaves temperature unset.
+The default is two repetitions, one case at a time. Parallelism applies to independent cases. Each dialogue stays sequential.
+
+Open `.local/prompt-eval/index.html` in a browser to browse the latest runs. The index shows the date, optional
+description, scope, overall candidate score, and completion status. Each run has its own HTML report with settings,
+answers and grading evidence, alongside Markdown, CSV, and JSON. Rebuild HTML for older saved runs offline:
+
+```bash
+./gradlew :note:promptEvalHistory --args='html'
+```
+
 Use the run IDs printed by the task. The local index is `.local/prompt-eval/index.md`. Each run preserves a Markdown
 report, CSV grades and JSON details with its source revision, settings, replies, evidence, and available timings and
 tokens. The report compares with the latest compatible run in the same series. Explicit comparison and PR linking
