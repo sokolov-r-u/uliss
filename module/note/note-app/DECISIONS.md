@@ -1139,3 +1139,10 @@ one it replaces. Format: see the repository `AGENTS.md` ("Architecture decisions
 - **Consequences:** Deployments with an explicit model override must update that value to use the new default model.
   The chat-temperature experiment is confined to the manual evaluation runner.
 - **Source:** Task `2026-12-06-prompt-eval-html-history.md`.
+
+## 2026-12-06 — Let chat replies follow the shape of the conversation
+
+- **Decision:** Allow a brief reaction, a concrete observation, or a specific open question when the user shares an
+  impression. Show the difference between repetitive replies and replies that develop new details using the same
+  example turns. Keep direct requests direct.
+- **Source:** Task `2026-12-06-chat-dialogue-prompt.md` and the saved manual temperature comparison.
