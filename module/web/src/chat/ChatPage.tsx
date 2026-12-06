@@ -2,7 +2,7 @@ import {type ReactNode, useEffect, useRef, useState} from 'react'
 import {Link, useNavigate, useParams} from 'react-router-dom'
 import {describeError} from '../lib/apiHelpers'
 import {
-    ActionChip, Button, IconPicker, LabelRow, noteTitleText, Notice, OptionList, PendingStatus, PlaceField, useLocale,
+    ActionChip, Button, Icon, IconButton, IconPicker, LabelRow, noteTitleText, Notice, OptionList, PendingStatus, PlaceField, useLocale,
     useMessages,
 } from '@uliss/design-system'
 import {AuthRequiredError} from '../auth/apiClient'
@@ -124,6 +124,7 @@ interface PendingChatRequest {
     stopRequested?: boolean
     initial?: boolean
     content: string
+    webSearchRequested?: boolean
     afterMessageId?: string
     /** The failed or interrupted reply this request regenerates; a retry has no key of its own. */
     retryOf?: string
@@ -144,6 +145,7 @@ function readPendingChatRequestFrom(storageKey: string): PendingChatRequest | nu
             || (value.turnId !== undefined && typeof value.turnId !== 'string')
             || (value.stopRequested !== undefined && typeof value.stopRequested !== 'boolean')
             || (value.initial !== undefined && typeof value.initial !== 'boolean')
+            || (value.webSearchRequested !== undefined && typeof value.webSearchRequested !== 'boolean')
             || (value.afterMessageId !== undefined && typeof value.afterMessageId !== 'string')
             || (value.retryOf !== undefined && typeof value.retryOf !== 'string')) {
             sessionStorage.removeItem(storageKey)
@@ -155,6 +157,7 @@ function readPendingChatRequestFrom(storageKey: string): PendingChatRequest | nu
             stopRequested: value.stopRequested,
             initial: value.initial,
             content: value.content,
+            webSearchRequested: value.webSearchRequested,
             afterMessageId: value.afterMessageId,
             retryOf: value.retryOf,
         }
@@ -184,6 +187,7 @@ export function ChatPage({newChat = false}: { newChat?: boolean }) {
     const [hasMore, setHasMore] = useState(false)
     const [isLoadingOlder, setIsLoadingOlder] = useState(false)
     const [draft, setDraft] = useState('')
+    const [webSearchSelected, setWebSearchSelected] = useState(false)
     const [panelOpen, togglePanel, closePanel] = usePanelOpen()
     const [chatMeta, setChatMeta] = useState<Chat | null>(null)
     // The chat a first message created while the route is still /chats/new, so the header shows its title at once.
@@ -365,6 +369,7 @@ export function ChatPage({newChat = false}: { newChat?: boolean }) {
 
     useEffect(() => {
         setCreatedChatId(null)
+        setWebSearchSelected(false)
         if (newChat) {
             activeChatIdRef.current = null
             replacePersistedWindow([])
@@ -534,9 +539,14 @@ export function ChatPage({newChat = false}: { newChat?: boolean }) {
         let chatListsNotified = false
         let poll = false
         let pollTimeoutMs: number | undefined
+        const resetWebSearchSelection = () => {
+            if (mountedRef.current && routeRevisionRef.current === routeRevision
+                && streamAbortRef.current === controller) setWebSearchSelected(false)
+        }
         try {
             const callbacks = {
                 signal: controller.signal,
+                webSearchRequested: request.webSearchRequested,
                 onTurnId: (turnId: string) => {
                     // Chat lists reorder by activity even if the user has already left.
                     if (liftsExistingChat && !chatListsNotified) {
@@ -555,12 +565,14 @@ export function ChatPage({newChat = false}: { newChat?: boolean }) {
                     pollTimeoutMs = pendingReconcileTimeoutMs(retryAfterMs)
                 },
                 onActivity: (activity: ChatActivity) => {
+                    resetWebSearchSelection()
                     if (!mountedRef.current || routeRevisionRef.current !== routeRevision) return
                     setMessages((previous) => previous.map((message) =>
                         message.id === placeholderId ? {...message, activity} : message,
                     ))
                 },
                 onAppendText: (text: string) => {
+                    if (text !== '') resetWebSearchSelection()
                     if (!mountedRef.current || routeRevisionRef.current !== routeRevision) return
                     setMessages((previous) => previous.map((message) =>
                         message.id === placeholderId ? {...message, content: message.content + text} : message,
@@ -590,6 +602,7 @@ export function ChatPage({newChat = false}: { newChat?: boolean }) {
                 : await streamAssistantReply(resolvedChatId!, request.content, request.idempotencyKey, callbacks)
             poll = outcome !== 'done'
         } catch (error) {
+            resetWebSearchSelection()
             if (!mountedRef.current || routeRevisionRef.current !== routeRevision) return
             if (error instanceof AuthRequiredError) return
             if (error instanceof ChatStreamHttpError
@@ -623,6 +636,7 @@ export function ChatPage({newChat = false}: { newChat?: boolean }) {
             }
             poll = true
         } finally {
+            resetWebSearchSelection()
             if (streamAbortRef.current === controller) streamAbortRef.current = null
         }
         // Without a turn id the server may still have accepted (and lifted) the chat; refetch the lists once.
@@ -658,6 +672,7 @@ export function ChatPage({newChat = false}: { newChat?: boolean }) {
             idempotencyKey: generateClientUuid(),
             initial,
             content,
+            webSearchRequested: webSearchSelected,
             afterMessageId: persistedMessagesRef.current.at(-1)?.id,
         }
         pendingChatRequestRef.current = request
@@ -1019,7 +1034,16 @@ export function ChatPage({newChat = false}: { newChat?: boolean }) {
                 generationActive={generationPhase === 'streaming'
                     || (generationPhase === 'settling' && !!pendingChatRequestRef.current)}
                 onStop={stopGeneration}
-                action={composerAction}/>}
+                action={composerAction}
+                inlineAction={<IconButton
+                    s={34}
+                    title={t.webSearch}
+                    aria-pressed={webSearchSelected}
+                    disabled={generationPhase !== 'idle'}
+                    color={webSearchSelected ? 'var(--accent-2)' : 'var(--cream-dim)'}
+                    style={{flexShrink: 0, ...(webSearchSelected && {opacity: 1})}}
+                    onClick={() => setWebSearchSelected((selected) => !selected)}
+                ><Icon name="globe" size={18}/></IconButton>}/>}
             {summaryDialog && <NoticeOverlay blocking={summaryPending}
                                              onBackdropClick={() => setSummaryDialog(false)}>
                 {/* both steps share the width and the field area's height, so the card keeps its size */}

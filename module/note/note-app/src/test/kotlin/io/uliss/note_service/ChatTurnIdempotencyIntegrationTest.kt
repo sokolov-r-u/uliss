@@ -66,6 +66,21 @@ class ChatTurnIdempotencyIntegrationTest : NoteIntegrationTest() {
     }
 
     @Test
+    fun `web search choice is saved with the turn and bound to its request key`() {
+        val userId = UUID.randomUUID()
+        val key = UUID.randomUUID()
+        val first = chatFacade.streamReply(userId, null, key, "Find today's news", webSearchRequested = true)
+        val chatId = assertNotNull(first.chatId)
+
+        assertTrue(chatTurnService.getTurn(userId, first.turnId).webSearchRequested)
+        val replay = chatFacade.streamReply(userId, chatId, key, "Find today's news", webSearchRequested = true)
+        assertEquals(first.turnId, replay.turnId)
+        assertFailsWith<IdempotencyKeyReusedException> {
+            chatFacade.streamReply(userId, chatId, key, "Find today's news")
+        }
+    }
+
+    @Test
     fun `initial retry with changed content is rejected without changing the original chat`() {
         val userId = UUID.randomUUID()
         val idempotencyKey = UUID.randomUUID()
@@ -331,7 +346,7 @@ class ChatTurnIdempotencyIntegrationTest : NoteIntegrationTest() {
         val chatId = createChat(userId)
         val idempotencyKey = UUID.randomUUID()
         val first = assertIs<ChatTurnRequestResolution.StartGeneration>(
-            chatTurnService.resolveTurnRequest(userId, chatId, idempotencyKey, "recover")
+            chatTurnService.resolveTurnRequest(userId, chatId, idempotencyKey, "recover", webSearchRequested = true)
         )
         jdbcTemplate.update(
             "UPDATE note.chat_turn SET lease_until = CURRENT_TIMESTAMP - INTERVAL '1 second' WHERE id = ?",
@@ -339,10 +354,11 @@ class ChatTurnIdempotencyIntegrationTest : NoteIntegrationTest() {
         )
 
         val reclaimed = assertIs<ChatTurnRequestResolution.StartGeneration>(
-            chatTurnService.resolveTurnRequest(userId, chatId, idempotencyKey, "recover")
+            chatTurnService.resolveTurnRequest(userId, chatId, idempotencyKey, "recover", webSearchRequested = true)
         )
 
         assertEquals(2, reclaimed.turn.attempt)
+        assertTrue(reclaimed.turn.webSearchRequested)
         assertEquals(
             false,
             chatTurnService.finishGenerationAttempt(

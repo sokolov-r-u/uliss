@@ -2,6 +2,7 @@ import type {Dictionaries} from '@uliss/design-system'
 
 const en = {
     conversation: 'Conversation',
+    webSearch: 'Web search',
     replyNotConfirmed: 'The saved reply could not be confirmed. Retry before sending another message.',
     retryRejected: (status: number) => `The reply could not be retried (${status}). Please try again.`,
     messageRejected: (status: number) => `The message was not accepted (${status}). Please try again.`,
@@ -60,6 +61,7 @@ export const chatPageMessages: Dictionaries<typeof en> = {
     en,
     ru: {
         conversation: 'Разговор',
+        webSearch: 'Веб-поиск',
         replyNotConfirmed: 'Не удалось проверить, что ответ сохранён. Нажмите «Повторить», прежде чем отправлять новое сообщение.',
         retryRejected: (status) => `Не удалось повторить ответ (${status}). Попробуйте ещё раз.`,
         messageRejected: (status) => `Сообщение не принято (${status}). Попробуйте ещё раз.`,

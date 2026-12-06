@@ -30,6 +30,8 @@ import {
     type SkyStar,
 } from '../constellations/constellationApi'
 
+vi.mock('../lib/featureFlags', () => ({useFeatureFlag: () => false}))
+
 vi.mock('./chatApi', () => ({
     getMessages: vi.fn(),
     getChat: vi.fn(),

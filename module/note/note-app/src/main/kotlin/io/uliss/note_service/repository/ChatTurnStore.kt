@@ -34,6 +34,7 @@ class ChatTurnStore(
         idempotencyKey: UUID,
         requestFingerprint: RequestFingerprint,
         leaseMillis: Long,
+        webSearchRequested: Boolean = false,
     ): ChatTurn? {
         require(leaseMillis > 0) { "leaseMillis must be positive" }
         return jdbcTemplate.query(
@@ -46,6 +47,7 @@ class ChatTurnStore(
             requestFingerprint.toByteArray(),
             ChatTurnStatus.GENERATING.name,
             leaseMillis,
+            webSearchRequested,
         ).singleOrNull()
     }
 
@@ -210,11 +212,12 @@ class ChatTurnStore(
             attempt = resultSet.getInt("attempt"),
             leaseUntil = resultSet.getTimestamp("lease_until")?.toInstant(),
             retryAfterMs = resultSet.getLong("retry_after_ms"),
+            webSearchRequested = resultSet.getBoolean("web_search_requested"),
         )
 
     private companion object {
         const val TURN_COLUMNS = """
-            id, user_id, chat_id, idempotency_key, request_fingerprint, status, attempt, lease_until,
+            id, user_id, chat_id, idempotency_key, request_fingerprint, status, attempt, lease_until, web_search_requested,
             GREATEST(
                 0,
                 CEIL(EXTRACT(EPOCH FROM (lease_until - CURRENT_TIMESTAMP)) * 1000)
@@ -231,11 +234,11 @@ class ChatTurnStore(
         const val INSERT_SQL = """
             INSERT INTO note.chat_turn
                 (id, user_id, chat_id, idempotency_key, request_fingerprint, status, attempt, lease_until,
-                 created_at, updated_at, version)
+                 created_at, updated_at, version, web_search_requested)
             VALUES
                 (?, ?, ?, ?, ?, ?, 1,
                  CURRENT_TIMESTAMP + (? * INTERVAL '1 millisecond'),
-                 CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0)
+                 CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0, ?)
             ON CONFLICT (chat_id, idempotency_key) DO NOTHING
             RETURNING $TURN_COLUMNS
         """

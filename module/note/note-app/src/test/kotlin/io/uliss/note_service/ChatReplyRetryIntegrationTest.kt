@@ -13,6 +13,7 @@ import io.uliss.note_service.repository.ChatNoteRepository
 import io.uliss.note_service.repository.ChatRepository
 import io.uliss.note_service.repository.NoteRepository
 import io.uliss.note_service.repository.SummaryRequestStore
+import io.uliss.note_service.service.ChatTurnService
 import io.uliss.note_service.util.ChatPrompts
 import org.hamcrest.Matchers
 import org.junit.jupiter.api.Test
@@ -57,17 +58,23 @@ class ChatReplyRetryIntegrationTest : NoteIntegrationTest() {
     @Autowired
     lateinit var summaryRequestStore: SummaryRequestStore
 
+    @Autowired
+    lateinit var chatTurnService: ChatTurnService
+
     private val streamResponseSpec = Mockito.mock(ChatClient.StreamResponseSpec::class.java)
 
-    private fun provider(vararg replies: Flux<ChatResponse>) {
+    private fun provider(vararg replies: Flux<ChatResponse>): ChatClient.ChatClientRequestSpec {
         val requestSpec = Mockito.mock(ChatClient.ChatClientRequestSpec::class.java)
         Mockito.`when`(chatClient.prompt()).thenReturn(requestSpec)
         Mockito.`when`(requestSpec.system(ChatPrompts.CHAT_SYSTEM_PROMPT)).thenReturn(requestSpec)
+        Mockito.`when`(requestSpec.system(ChatPrompts.CHAT_SYSTEM_PROMPT_WITH_WEB)).thenReturn(requestSpec)
         Mockito.`when`(requestSpec.messages(anyValue<List<Message>>())).thenReturn(requestSpec)
         Mockito.`when`(requestSpec.options(anyValue<OpenAiResponsesChatOptions.Builder>())).thenReturn(requestSpec)
         Mockito.`when`(requestSpec.tools(anyValue<Any>())).thenReturn(requestSpec)
+        Mockito.`when`(requestSpec.tools(anyValue<Any>(), anyValue<Any>())).thenReturn(requestSpec)
         Mockito.`when`(requestSpec.stream()).thenReturn(streamResponseSpec)
         Mockito.`when`(streamResponseSpec.chatResponse()).thenReturn(replies.first(), *replies.drop(1).toTypedArray())
+        return requestSpec
     }
 
     private fun text(vararg chunks: String): Flux<ChatResponse> =
@@ -75,13 +82,13 @@ class ChatReplyRetryIntegrationTest : NoteIntegrationTest() {
 
     private fun failure(): Flux<ChatResponse> = Flux.error(IllegalStateException("provider down"))
 
-    private fun send(userId: UUID, chatId: UUID, content: String): UUID =
+    private fun send(userId: UUID, chatId: UUID, content: String, webSearchRequested: Boolean = false): UUID =
         UUID.fromString(
             mockMvc.post("/note/chats/$chatId/messages") {
                 with(jwt().jwt { it.claim("userId", userId.toString()) })
                 header("Idempotency-Key", UUID.randomUUID())
                 contentType = MediaType.APPLICATION_JSON
-                this.content = """{"content":"$content"}"""
+                this.content = """{"content":"$content","webSearchRequested":$webSearchRequested}"""
             }.asyncDispatch().andReturn().response.getHeader("Chat-Turn-Id"),
         )
 
@@ -98,8 +105,8 @@ class ChatReplyRetryIntegrationTest : NoteIntegrationTest() {
     fun `a retry replaces a failed reply in the same turn and a repeated retry only replays it`() {
         val userId = UUID.randomUUID()
         val chat = chatRepository.save(ChatEntity(userId, "Retry"))
-        provider(failure(), text("New", " answer"))
-        val turnId = send(userId, chat.id, "Question")
+        val requestSpec = provider(failure(), text("New", " answer"))
+        val turnId = send(userId, chat.id, "Question", webSearchRequested = true)
         val failed = reply(turnId)
         assertEquals(ChatMessageStatus.FAILED, failed.status)
 
@@ -109,11 +116,13 @@ class ChatReplyRetryIntegrationTest : NoteIntegrationTest() {
             content { string(Matchers.containsString("event:done")) }
         }.andReturn().response.contentAsString
         assertTrue(retried.contains("event:append"))
+        Mockito.verify(requestSpec, Mockito.times(2)).system(ChatPrompts.CHAT_SYSTEM_PROMPT_WITH_WEB)
 
         val messages = chatMessageRepository.findByChatIdOrderByCreatedAtAscIdAsc(chat.id)
         assertEquals(listOf(ChatMessageRole.USER, ChatMessageRole.ASSISTANT), messages.map { it.role })
         assertTrue(messages.all { it.turnId == turnId })
         assertEquals("New answer", messages.last().content)
+        assertTrue(chatTurnService.getTurn(userId, turnId).webSearchRequested)
         assertEquals(ChatMessageStatus.COMPLETE, messages.last().status)
 
         val replayed = retry(userId, chat.id, turnId, failed.id).asyncDispatch().andExpect {

@@ -14,4 +14,5 @@ data class ChatTurn(
     val attempt: Int,
     val leaseUntil: Instant?,
     val retryAfterMs: Long,
+    val webSearchRequested: Boolean = false,
 )

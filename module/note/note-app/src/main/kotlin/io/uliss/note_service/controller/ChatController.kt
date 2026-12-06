@@ -123,7 +123,7 @@ class ChatController(
         @Valid @RequestBody request: SendMessageRequest,
     ): ResponseEntity<Flux<ServerSentEvent<Any>>> {
         val idempotencyKey = parseIdempotencyKey(idempotencyKeyHeader)
-        val reply = chatFacade.streamReply(jwt.getUserId(), null, idempotencyKey, request.content)
+        val reply = chatFacade.streamReply(jwt.getUserId(), null, idempotencyKey, request.content, request.webSearchRequested)
         return streamResponse(reply, idempotencyKey)
     }
 
@@ -135,7 +135,7 @@ class ChatController(
         @Valid @RequestBody request: SendMessageRequest,
     ): ResponseEntity<Flux<ServerSentEvent<Any>>> {
         val idempotencyKey = parseIdempotencyKey(idempotencyKeyHeader)
-        val reply = chatFacade.streamReply(jwt.getUserId(), chatId, idempotencyKey, request.content)
+        val reply = chatFacade.streamReply(jwt.getUserId(), chatId, idempotencyKey, request.content, request.webSearchRequested)
         return streamResponse(reply, idempotencyKey)
     }
 

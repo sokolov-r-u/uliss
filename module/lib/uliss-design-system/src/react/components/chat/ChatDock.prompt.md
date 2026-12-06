@@ -20,6 +20,8 @@ The composer at the foot of a chat.
   text at word boundaries and grows from one line up to 144px; content beyond that height scrolls inside the field.
   Enter submits, Shift+Enter inserts a line break, and IME composition never submits. `disabled` blocks the composer;
   `voiceDisabled` honestly disables voice without simulating a recording state. Tab order is textarea → mic → send.
+- Use `inlineAction` for an optional control between the input and microphone. Its caller owns the control's
+  accessible name, pressed state and disabled state.
 - During an active generation, set `generationActive` and `onStop`. The input and mic are disabled and the submit tile
   is replaced by a native `Stop generation` button; tab order ends on Stop.
 - Dictation goes through `voice` (it replaces `onMic`); the dock only draws the state, the consumer records and

@@ -263,3 +263,22 @@ one it replaces. Format: see the repository `AGENTS.md` ("Architecture decisions
   Keep the Kotlin compiler and plugins aligned with the BOM, and match the protobuf and gRPC generators to
   their managed runtime versions when upgrading Spring Boot.
 - **Source:** Dependabot PR #121, task `docs/tasks/2026-12-03-dependabot-december.md`.
+
+## 2026-12-06 — Opt in to web search for each chat turn
+
+- **Context**: Refines the note service decision of 2026-12-04, “Make external chat search opt-in.”
+- **Decision**: The chat composer opts in per send. The note service stores the requested choice on the owned
+  turn and binds it to the request fingerprint. It checks the owner's feature flag on each opted-in
+  generation attempt, including explicit retries and lease recovery. The model decides whether to call the tool.
+- **Consequences**: Old clients and existing turns default to search off. The user feature API exposes the
+  flag for presentation, and the note service enforces it independently.
+- **Source**: Task `2026-12-06-chat-web-search-per-message.md`.
+
+## 2026-12-06 — Enable chat web search independently for a message
+
+- **Context:** This supersedes the flag gating in “Opt in to web search for each chat turn” and
+  the note-service decision “Make external chat search opt-in.”
+- **Decision:** Expose the web tool when the persisted per-message request is true or the turn owner's
+  `chat-web-search` flag is true. The chat composer always offers the per-message choice.
+- **Consequences:** With the flag off, only explicitly selected turns can use the tool. A retry reuses the saved choice.
+- **Source:** PR #127 and `docs/tasks/2026-12-06-chat-web-search-availability.md`.

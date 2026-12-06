@@ -43,12 +43,14 @@ class FeatureFlagsApiIntegrationTest @Autowired constructor(
     fun `a targeted user sees the flag on`() {
         val userId = UUID.randomUUID()
         flags.enableFor(FeatureFlagKeys.NOTE_RESUMMARIZE, userId.toString())
+        flags.enableFor(FeatureFlagKeys.CHAT_WEB_SEARCH, userId.toString())
 
         mockMvc.get("/user/users/me/features") {
             with(jwt().jwt { it.claim("userId", userId.toString()) })
         }.andExpect {
             status { isOk() }
             jsonPath("$['note-resummarize']") { value(true) }
+            jsonPath("$['chat-web-search']") { value(true) }
         }
     }
 
@@ -61,6 +63,7 @@ class FeatureFlagsApiIntegrationTest @Autowired constructor(
         }.andExpect {
             status { isOk() }
             jsonPath("$['note-resummarize']") { value(false) }
+            jsonPath("$['chat-web-search']") { value(false) }
         }
     }
 

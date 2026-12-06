@@ -18,6 +18,7 @@ export function ChatComposer({
                                  generationActive,
                                  onStop,
                                  action,
+                                 inlineAction,
                                  placeholder,
                              }: {
     value: string
@@ -28,6 +29,7 @@ export function ChatComposer({
     generationActive?: boolean
     onStop?: () => void
     action?: ReactNode
+    inlineAction?: ReactNode
     placeholder?: string
 }) {
     const valueRef = useRef(value)
@@ -62,6 +64,7 @@ export function ChatComposer({
                     onRetry: dictation.retry,
                 } : undefined}
                 placeholder={placeholder}
+                inlineAction={inlineAction}
                 onSubmit={(e) => {
                     e.preventDefault()
                     dictation.dismiss()

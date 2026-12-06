@@ -6,7 +6,7 @@ import {useEffect, useState} from 'react'
 import {authFetch} from '../auth/apiClient'
 import {isRecord} from './apiHelpers'
 
-export type FeatureFlag = 'note-resummarize'
+export type FeatureFlag = 'note-resummarize' | 'chat-web-search'
 
 export type FeatureFlags = Partial<Record<FeatureFlag, boolean>>
 
