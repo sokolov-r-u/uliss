@@ -84,12 +84,12 @@ class ChatContextTurnIntegrationTest : NoteIntegrationTest() {
     private fun text(vararg chunks: String): Flux<ChatResponse> =
         Flux.fromArray(chunks).map { ChatResponse(listOf(Generation(AssistantMessage(it)))) }
 
-    private fun send(userId: UUID, chatId: UUID, content: String) {
+    private fun send(userId: UUID, chatId: UUID, content: String, webSearchRequested: Boolean = false) {
         mockMvc.post("/note/chats/$chatId/messages") {
             with(jwt().jwt { it.claim("userId", userId.toString()) })
             header("Idempotency-Key", UUID.randomUUID())
             contentType = MediaType.APPLICATION_JSON
-            this.content = """{"content":"$content"}"""
+            this.content = """{"content":"$content","webSearchRequested":$webSearchRequested}"""
         }.asyncDispatch()
     }
 
@@ -154,7 +154,7 @@ class ChatContextTurnIntegrationTest : NoteIntegrationTest() {
             text("After summarizing."),
         )
 
-        send(userId, chat.id, "Find the record label.")
+        send(userId, chat.id, "Find the record label.", webSearchRequested = true)
         val firstReply = chatMessageRepository.findByChatIdOrderByCreatedAtAscIdAsc(chat.id).last()
         val firstTurnId = requireNotNull(firstReply.turnId)
         assertFalse(firstReply.content.contains(evidence.text))
@@ -180,20 +180,22 @@ class ChatContextTurnIntegrationTest : NoteIntegrationTest() {
     }
 
     @Test
-    fun `web search is registered only for the targeted user`() {
+    fun `web search is registered only for a targeted user who opts in`() {
         val enabledUser = UUID.randomUUID()
         val otherUser = UUID.randomUUID()
         featureFlags.enableFor(FeatureFlagKeys.CHAT_WEB_SEARCH, enabledUser.toString())
         val enabledChat = chatRepository.save(ChatEntity(enabledUser, "Targeted"))
         val otherChat = chatRepository.save(ChatEntity(otherUser, "Default"))
-        provider(text("First answer"), text("Second answer"))
+        provider(text("First answer"), text("Second answer"), text("Third answer"))
 
         fun hasWebTool(): Boolean = Mockito.mockingDetails(requestSpec).invocations.last { it.method.name == "tools" }
             .arguments.any { it is WebSearchTool }
 
-        send(enabledUser, enabledChat.id, "Check a public fact")
+        send(enabledUser, enabledChat.id, "Check a public fact", webSearchRequested = true)
         assertTrue(hasWebTool())
-        send(otherUser, otherChat.id, "Check a public fact")
+        send(enabledUser, enabledChat.id, "Check another public fact")
+        assertFalse(hasWebTool())
+        send(otherUser, otherChat.id, "Check a public fact", webSearchRequested = true)
         assertFalse(hasWebTool())
         Mockito.verifyNoInteractions(openAiWebSearch)
     }
