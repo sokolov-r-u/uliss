@@ -108,12 +108,13 @@ class ChatFacade(
         chatId: UUID?,
         idempotencyKey: UUID,
         prompt: String,
+        webSearchRequested: Boolean = false,
     ): AssistantReplyStream {
         val creation = if (chatId == null) chatService.createChat(userId, idempotencyKey, prompt) else null
         val chat = creation?.chat ?: chatService.getOwnedChat(userId, checkNotNull(chatId))
         val reply = assistantService.streamReply(
             userId, chat.id, idempotencyKey, prompt, noteSearch(userId, chat.id), userBackground(userId),
-            chatContext(chat.id), tailBoundary(chat.id),
+            chatContext(chat.id), tailBoundary(chat.id), webSearchRequested,
         )
         if (creation?.created != true) return reply
         val title = chatTitleService.generateTitle(userId, chat.id, prompt)

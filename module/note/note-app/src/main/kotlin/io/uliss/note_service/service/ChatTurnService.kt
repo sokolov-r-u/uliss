@@ -96,15 +96,16 @@ class ChatTurnService(
         content: String,
         context: () -> ChatContext? = { null },
         tailBoundary: () -> UUID? = { null },
+        webSearchRequested: Boolean = false,
     ): ChatTurnRequestResolution {
         requireAndLockOwnedChat(userId, chatId)
 
-        val requestFingerprint = calculateRequestFingerprint(content)
+        val requestFingerprint = calculateRequestFingerprint(content, webSearchRequested)
         findAndResolveExistingTurn(userId, chatId, idempotencyKey, requestFingerprint, context)?.let { return it }
 
         ensureNoOtherTurnIsGenerating(userId, chatId)
         ensureTailTakes(chatId, content, tailBoundary())
-        return startNewTurn(userId, chatId, idempotencyKey, requestFingerprint, content, context)
+        return startNewTurn(userId, chatId, idempotencyKey, requestFingerprint, content, context, webSearchRequested)
     }
 
     /**
@@ -290,9 +291,10 @@ class ChatTurnService(
         requestFingerprint: RequestFingerprint,
         content: String,
         context: () -> ChatContext?,
+        webSearchRequested: Boolean,
     ): ChatTurnRequestResolution.StartGeneration {
         val priorHistory = chatMessageRepository.findByChatIdOrderByCreatedAtAscIdAsc(chatId)
-        val turn = reserveNewTurn(userId, chatId, idempotencyKey, requestFingerprint)
+        val turn = reserveNewTurn(userId, chatId, idempotencyKey, requestFingerprint, webSearchRequested)
         val userMessage = saveUserMessage(chatId, turn.id, content)
         chatRepository.touchActivity(chatId, userId)
         return startGeneration(turn, priorHistory + userMessage, context)
@@ -352,6 +354,7 @@ class ChatTurnService(
         chatId: UUID,
         idempotencyKey: UUID,
         requestFingerprint: RequestFingerprint,
+        webSearchRequested: Boolean,
     ): ChatTurn {
         val turnId = generateId()
         val turn = chatTurnStore.insert(
@@ -361,6 +364,7 @@ class ChatTurnService(
             idempotencyKey = idempotencyKey,
             requestFingerprint = requestFingerprint,
             leaseMillis = executionPolicy.lease.toMillis(),
+            webSearchRequested = webSearchRequested,
         ) ?: throw InternalException(
             "chat turn reservation for chat id=$chatId and its idempotency key could not be persisted"
         )
@@ -474,12 +478,12 @@ class ChatTurnService(
     private fun loadTurn(userId: UUID, turnId: UUID, failure: String): ChatTurn =
         chatTurnStore.findById(userId, turnId) ?: throw InternalException(failure)
 
-    private fun calculateRequestFingerprint(content: String): RequestFingerprint {
+    private fun calculateRequestFingerprint(content: String, webSearchRequested: Boolean): RequestFingerprint {
         val contentBytes = content.toByteArray(StandardCharsets.UTF_8)
         val canonicalRequest = ByteBuffer.allocate(
             Byte.SIZE_BYTES + Int.SIZE_BYTES + contentBytes.size
         )
-            .put(REQUEST_FINGERPRINT_FORMAT_VERSION)
+            .put(if (webSearchRequested) WEB_SEARCH_REQUEST_FINGERPRINT_FORMAT_VERSION else REQUEST_FINGERPRINT_FORMAT_VERSION)
             .putInt(contentBytes.size)
             .put(contentBytes)
             .array()
@@ -496,6 +500,7 @@ class ChatTurnService(
 
     private companion object {
         const val REQUEST_FINGERPRINT_FORMAT_VERSION: Byte = 1
+        const val WEB_SEARCH_REQUEST_FINGERPRINT_FORMAT_VERSION: Byte = 2
         val RETRYABLE_REPLY_STATUSES = setOf(ChatMessageStatus.FAILED, ChatMessageStatus.PARTIAL)
         val TERMINAL_GENERATION_STATUSES = setOf(
             ChatTurnStatus.COMPLETE,

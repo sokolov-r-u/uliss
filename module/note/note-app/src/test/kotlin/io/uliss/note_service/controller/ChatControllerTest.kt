@@ -248,7 +248,7 @@ class ChatControllerTest {
         val chatId = UUID.randomUUID()
         val turnId = UUID.randomUUID()
         val idempotencyKey = UUID.randomUUID()
-        Mockito.`when`(chatFacade.streamReply(userId, chatId, idempotencyKey, "hi"))
+        Mockito.`when`(chatFacade.streamReply(userId, chatId, idempotencyKey, "hi", true))
             .thenReturn(
                 AssistantReplyStream(
                     turnId,
@@ -265,7 +265,7 @@ class ChatControllerTest {
             with(jwt().jwt { it.claim("userId", userId.toString()) })
             header("Idempotency-Key", idempotencyKey)
             contentType = MediaType.APPLICATION_JSON
-            content = """{"content":"hi"}"""
+            content = """{"content":"hi","webSearchRequested":true}"""
         }.asyncDispatch().andExpect {
             status { isOk() }
             header { string("Idempotency-Key", idempotencyKey.toString()) }
@@ -385,7 +385,7 @@ class ChatControllerTest {
         val userId = UUID.randomUUID()
         val chatId = UUID.randomUUID()
         val idempotencyKey = UUID.randomUUID()
-        Mockito.`when`(chatFacade.streamReply(userId, null, idempotencyKey, "hi"))
+        Mockito.`when`(chatFacade.streamReply(userId, null, idempotencyKey, "hi", true))
             .thenReturn(
                 AssistantReplyStream(
                     UUID.randomUUID(),
@@ -402,7 +402,7 @@ class ChatControllerTest {
             with(jwt().jwt { it.claim("userId", userId.toString()) })
             header("Idempotency-Key", idempotencyKey)
             contentType = MediaType.APPLICATION_JSON
-            content = """{"content":"hi"}"""
+            content = """{"content":"hi","webSearchRequested":true}"""
         }.asyncDispatch().andExpect {
             status { isOk() }
             content {

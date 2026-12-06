@@ -67,7 +67,7 @@ class ChatFacadeTest {
         Mockito.`when`(chatTitleService.generateTitle(userId, chatId, "hello")).thenReturn(Mono.just("Greeting"))
         Mockito.`when`(
             assistantService.streamReply(
-                eqValue(userId), eqValue(chatId), eqValue(idempotencyKey), eqValue("hello"), anyValue(), anyValue(), anyValue(), anyValue(),
+                eqValue(userId), eqValue(chatId), eqValue(idempotencyKey), eqValue("hello"), anyValue(), anyValue(), anyValue(), anyValue(), eqValue(false),
             ),
         ).thenReturn(assistantReply)
 
@@ -97,7 +97,7 @@ class ChatFacadeTest {
             .thenReturn(Mono.delay(Duration.ofMillis(100)).map { "Greeting" })
         Mockito.`when`(
             assistantService.streamReply(
-                eqValue(userId), eqValue(chatId), eqValue(idempotencyKey), eqValue("hello"), anyValue(), anyValue(), anyValue(), anyValue(),
+                eqValue(userId), eqValue(chatId), eqValue(idempotencyKey), eqValue("hello"), anyValue(), anyValue(), anyValue(), anyValue(), eqValue(false),
             ),
         ).thenReturn(AssistantReplyStream(UUID.randomUUID(), Flux.just(AssistantStreamEvent.GenerationCompleted), chatId))
 
@@ -120,7 +120,7 @@ class ChatFacadeTest {
             .thenReturn(ChatCreation(chat, created = false))
         Mockito.`when`(
             assistantService.streamReply(
-                eqValue(userId), eqValue(chatId), eqValue(idempotencyKey), eqValue("hello"), anyValue(), anyValue(), anyValue(), anyValue(),
+                eqValue(userId), eqValue(chatId), eqValue(idempotencyKey), eqValue("hello"), anyValue(), anyValue(), anyValue(), anyValue(), eqValue(false),
             ),
         ).thenReturn(assistantReply)
 
@@ -141,7 +141,7 @@ class ChatFacadeTest {
         Mockito.`when`(chatService.getOwnedChat(userId, chatId)).thenReturn(chat)
         Mockito.`when`(
             assistantService.streamReply(
-                eqValue(userId), eqValue(chatId), eqValue(idempotencyKey), eqValue("hello"), anyValue(), anyValue(), anyValue(), anyValue(),
+                eqValue(userId), eqValue(chatId), eqValue(idempotencyKey), eqValue("hello"), anyValue(), anyValue(), anyValue(), anyValue(), eqValue(false),
             ),
         ).thenReturn(assistantReply)
 
@@ -185,7 +185,7 @@ class ChatFacadeTest {
         val captor = captorFor<NoteSearch>(NoteSearch::class.java)
         Mockito.verify(assistantService).streamReply(
             eqValue(userId), eqValue(chatId), eqValue(idempotencyKey), eqValue("hello"),
-            captor.captureValue(), anyValue(), anyValue(), anyValue(),
+            captor.captureValue(), anyValue(), anyValue(), anyValue(), eqValue(false),
         )
 
         assertSame(found, captor.value.search("music", 5, 0.7))

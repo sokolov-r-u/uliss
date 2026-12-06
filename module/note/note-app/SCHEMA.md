@@ -175,6 +175,7 @@ Indexes:
 | `updated_at` | `timestamp with time zone` | no |  |  |
 | `version` | `bigint` | yes |  |  |
 | `web_context` | `jsonb` | yes |  |  |
+| `web_search_requested` | `boolean` | no | `false` |  |
 
 Constraints:
 

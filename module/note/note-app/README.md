@@ -218,6 +218,10 @@ eight seconds of backoff per retry, with the turn's safety factor. Note-search r
 
 ## Public web search in chat replies
 
+Both message endpoints accept the optional `webSearchRequested` boolean, defaulting to false. The server stores it
+on the turn and reuses it on retries. The model may call the tool when the saved choice and the turn owner's
+`chat-web-search` feature flag are both enabled.
+
 `searchWeb` sends a short public search phrase through a separate OpenAI Responses model using hosted web search.
 Each generation attempt can make one external search with a 15-second timeout and no SDK retries. The lease covers
 one Responses round and the longer of an embedding call or the web-search timeout. The server resolves in-text

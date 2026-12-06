@@ -136,7 +136,7 @@ class AssistantServiceTest {
         val streamResponseSpec = Mockito.mock(ChatClient.StreamResponseSpec::class.java)
         val queries = mutableListOf<String>()
         mockRequestChain()
-        Mockito.`when`(chatTurnService.resolveTurnRequest(eqValue(userId), eqValue(chatId), eqValue(turnId), eqValue("my taste?"), anyValue(), anyValue()))
+        Mockito.`when`(chatTurnService.resolveTurnRequest(eqValue(userId), eqValue(chatId), eqValue(turnId), eqValue("my taste?"), anyValue(), anyValue(), eqValue(false)))
             .thenReturn(ChatTurnRequestResolution.StartGeneration(turn, history(chatId, turnId)))
         Mockito.`when`(chatTurnService.extendLease(turn)).thenReturn(true)
         Mockito.`when`(requestSpec.stream()).thenReturn(streamResponseSpec)
@@ -176,7 +176,7 @@ class AssistantServiceTest {
         val persistenceStarted = CountDownLatch(1)
         val releasePersistence = CountDownLatch(1)
         mockRequestChain()
-        Mockito.`when`(chatTurnService.resolveTurnRequest(eqValue(userId), eqValue(chatId), eqValue(idempotencyKey), eqValue("hi"), anyValue(), anyValue()))
+        Mockito.`when`(chatTurnService.resolveTurnRequest(eqValue(userId), eqValue(chatId), eqValue(idempotencyKey), eqValue("hi"), anyValue(), anyValue(), eqValue(false)))
             .thenReturn(ChatTurnRequestResolution.StartGeneration(turn, history(chatId, turnId)))
         Mockito.`when`(requestSpec.stream()).thenReturn(streamResponseSpec)
         Mockito.`when`(streamResponseSpec.chatResponse())
@@ -227,7 +227,7 @@ class AssistantServiceTest {
         )
         val streamResponseSpec = Mockito.mock(ChatClient.StreamResponseSpec::class.java)
         mockRequestChain()
-        Mockito.`when`(chatTurnService.resolveTurnRequest(eqValue(userId), eqValue(chatId), eqValue(turnId), eqValue("hi"), anyValue(), anyValue())).thenReturn(start)
+        Mockito.`when`(chatTurnService.resolveTurnRequest(eqValue(userId), eqValue(chatId), eqValue(turnId), eqValue("hi"), anyValue(), anyValue(), eqValue(false))).thenReturn(start)
         Mockito.`when`(requestSpec.stream()).thenReturn(streamResponseSpec)
         Mockito.`when`(streamResponseSpec.chatResponse())
             .thenReturn(Flux.concat(replies("Hi"), Flux.error(RuntimeException("boom"))))
@@ -366,7 +366,7 @@ class AssistantServiceTest {
         )
         val streamResponseSpec = Mockito.mock(ChatClient.StreamResponseSpec::class.java)
         mockRequestChain()
-        Mockito.`when`(chatTurnService.resolveTurnRequest(eqValue(userId), eqValue(chatId), eqValue(turnId), eqValue("hi"), anyValue(), anyValue())).thenReturn(start)
+        Mockito.`when`(chatTurnService.resolveTurnRequest(eqValue(userId), eqValue(chatId), eqValue(turnId), eqValue("hi"), anyValue(), anyValue(), eqValue(false))).thenReturn(start)
         Mockito.`when`(requestSpec.stream()).thenReturn(streamResponseSpec)
         Mockito.`when`(streamResponseSpec.chatResponse()).thenReturn(Flux.error(RuntimeException("boom")))
         Mockito.`when`(
@@ -388,7 +388,7 @@ class AssistantServiceTest {
             turn(userId, chatId, turnId, ChatTurnStatus.GENERATING).copy(idempotencyKey = idempotencyKey),
             history(chatId, turnId),
         )
-        Mockito.`when`(chatTurnService.resolveTurnRequest(eqValue(userId), eqValue(chatId), eqValue(idempotencyKey), eqValue("hi"), anyValue(), anyValue()))
+        Mockito.`when`(chatTurnService.resolveTurnRequest(eqValue(userId), eqValue(chatId), eqValue(idempotencyKey), eqValue("hi"), anyValue(), anyValue(), eqValue(false)))
             .thenReturn(start)
         Mockito.doThrow(RuntimeException("provider setup failed")).`when`(chatClient).prompt()
         Mockito.`when`(
@@ -412,7 +412,7 @@ class AssistantServiceTest {
         val turnId = UUID.randomUUID()
         val idempotencyKey = UUID.randomUUID()
         val complete = turn(userId, chatId, turnId, ChatTurnStatus.COMPLETE).copy(idempotencyKey = idempotencyKey)
-        Mockito.`when`(chatTurnService.resolveTurnRequest(eqValue(userId), eqValue(chatId), eqValue(idempotencyKey), eqValue("hi"), anyValue(), anyValue()))
+        Mockito.`when`(chatTurnService.resolveTurnRequest(eqValue(userId), eqValue(chatId), eqValue(idempotencyKey), eqValue("hi"), anyValue(), anyValue(), eqValue(false)))
             .thenReturn(ChatTurnRequestResolution.AlreadyFinished(complete))
 
         val replay = assistantService.streamReply(userId, chatId, idempotencyKey, "hi", noSearch)
@@ -424,7 +424,7 @@ class AssistantServiceTest {
         val pendingTurnId = UUID.randomUUID()
         val pending = turn(userId, chatId, pendingTurnId, ChatTurnStatus.GENERATING)
             .copy(idempotencyKey = idempotencyKey)
-        Mockito.`when`(chatTurnService.resolveTurnRequest(eqValue(userId), eqValue(chatId), eqValue(idempotencyKey), eqValue("next"), anyValue(), anyValue()))
+        Mockito.`when`(chatTurnService.resolveTurnRequest(eqValue(userId), eqValue(chatId), eqValue(idempotencyKey), eqValue("next"), anyValue(), anyValue(), eqValue(false)))
             .thenReturn(ChatTurnRequestResolution.AlreadyGenerating(pending))
         val pendingReply = assistantService.streamReply(userId, chatId, idempotencyKey, "next", noSearch)
         assertEquals(pendingTurnId, pendingReply.turnId)
@@ -454,7 +454,7 @@ class AssistantServiceTest {
         )
         val streamResponseSpec = Mockito.mock(ChatClient.StreamResponseSpec::class.java)
         mockRequestChain()
-        Mockito.`when`(chatTurnService.resolveTurnRequest(eqValue(userId), eqValue(chatId), eqValue(turnId), eqValue("hi"), anyValue(), anyValue())).thenReturn(
+        Mockito.`when`(chatTurnService.resolveTurnRequest(eqValue(userId), eqValue(chatId), eqValue(turnId), eqValue("hi"), anyValue(), anyValue(), eqValue(false))).thenReturn(
             ChatTurnRequestResolution.StartGeneration(turn(userId, chatId, turnId, ChatTurnStatus.GENERATING), history)
         )
         Mockito.`when`(requestSpec.stream()).thenReturn(streamResponseSpec)
@@ -478,7 +478,7 @@ class AssistantServiceTest {
         )
         val streamResponseSpec = Mockito.mock(ChatClient.StreamResponseSpec::class.java)
         mockRequestChain()
-        Mockito.`when`(chatTurnService.resolveTurnRequest(eqValue(userId), eqValue(chatId), eqValue(turnId), eqValue("hi"), anyValue(), anyValue())).thenReturn(start)
+        Mockito.`when`(chatTurnService.resolveTurnRequest(eqValue(userId), eqValue(chatId), eqValue(turnId), eqValue("hi"), anyValue(), anyValue(), eqValue(false))).thenReturn(start)
         Mockito.`when`(requestSpec.stream()).thenReturn(streamResponseSpec)
         Mockito.`when`(streamResponseSpec.chatResponse()).thenReturn(replies("obsolete"))
         Mockito.`when`(
@@ -550,7 +550,7 @@ class AssistantServiceTest {
         val overlap = ChatMessageEntity(chatId, ChatMessageRole.ASSISTANT, "Try Heroes.", ChatMessageStatus.COMPLETE)
         val question = ChatMessageEntity(chatId, ChatMessageRole.USER, "secret question", ChatMessageStatus.COMPLETE, turnId)
         startGeneration(userId, chatId, turnId, replies("ok"))
-        Mockito.`when`(chatTurnService.resolveTurnRequest(eqValue(userId), eqValue(chatId), eqValue(turnId), eqValue("hi"), anyValue(), anyValue())).thenReturn(
+        Mockito.`when`(chatTurnService.resolveTurnRequest(eqValue(userId), eqValue(chatId), eqValue(turnId), eqValue("hi"), anyValue(), anyValue(), eqValue(false))).thenReturn(
             ChatTurnRequestResolution.StartGeneration(
                 turn(userId, chatId, turnId, ChatTurnStatus.GENERATING),
                 listOf(overlap, question),
@@ -607,7 +607,7 @@ class AssistantServiceTest {
     private fun startGeneration(userId: UUID, chatId: UUID, turnId: UUID, provider: Flux<ChatResponse>) {
         val streamResponseSpec = Mockito.mock(ChatClient.StreamResponseSpec::class.java)
         mockRequestChain()
-        Mockito.`when`(chatTurnService.resolveTurnRequest(eqValue(userId), eqValue(chatId), eqValue(turnId), eqValue("hi"), anyValue(), anyValue())).thenReturn(
+        Mockito.`when`(chatTurnService.resolveTurnRequest(eqValue(userId), eqValue(chatId), eqValue(turnId), eqValue("hi"), anyValue(), anyValue(), eqValue(false))).thenReturn(
             ChatTurnRequestResolution.StartGeneration(
                 turn(userId, chatId, turnId, ChatTurnStatus.GENERATING),
                 history(chatId, turnId),
@@ -737,6 +737,7 @@ class ChatTurnServiceTest {
                 anyValue(),
                 anyValue(),
                 Mockito.anyLong(),
+                eqValue(false),
             )
         ).thenAnswer {
             generatingTurn(userId, chatId, it.getArgument(0), idempotencyKey, it.getArgument(4))
@@ -765,7 +766,7 @@ class ChatTurnServiceTest {
         Mockito.`when`(store.findGenerating(userId, chatId)).thenReturn(null)
         Mockito.`when`(messages.findByChatIdOrderByCreatedAtAscIdAsc(chatId)).thenReturn(emptyList())
         Mockito.`when`(
-            store.insert(anyValue(), anyValue(), anyValue(), anyValue(), anyValue(), Mockito.anyLong())
+            store.insert(anyValue(), anyValue(), anyValue(), anyValue(), anyValue(), Mockito.anyLong(), eqValue(false))
         ).thenReturn(null)
 
         assertFailsWith<InternalException> {
@@ -784,7 +785,7 @@ class ChatTurnServiceTest {
         Mockito.`when`(store.lockOwnedChat(userId, chatId)).thenReturn(true)
         Mockito.`when`(store.findByIdempotencyKey(userId, chatId, idempotencyKey)).thenReturn(null)
         Mockito.`when`(store.findGenerating(userId, chatId)).thenReturn(null)
-        Mockito.`when`(store.insert(anyValue(), anyValue(), anyValue(), anyValue(), anyValue(), Mockito.anyLong()))
+        Mockito.`when`(store.insert(anyValue(), anyValue(), anyValue(), anyValue(), anyValue(), Mockito.anyLong(), eqValue(false)))
             .thenAnswer { generatingTurn(userId, chatId, it.getArgument(0), idempotencyKey, it.getArgument(4)) }
         Mockito.`when`(messages.findByChatIdOrderByCreatedAtAscIdAsc(chatId)).thenReturn(emptyList())
         Mockito.`when`(messages.save(anyValue())).thenAnswer { it.getArgument<ChatMessageEntity>(0) }
@@ -799,7 +800,7 @@ class ChatTurnServiceTest {
 
         assertSame(first.turn, replay.turn)
         Mockito.verify(store, Mockito.times(1))
-            .insert(anyValue(), anyValue(), anyValue(), anyValue(), anyValue(), Mockito.anyLong())
+            .insert(anyValue(), anyValue(), anyValue(), anyValue(), anyValue(), Mockito.anyLong(), eqValue(false))
         Mockito.verify(messages, Mockito.times(1)).save(anyValue())
         Mockito.verify(chats, Mockito.times(1)).touchActivity(chatId, userId)
     }
@@ -812,7 +813,7 @@ class ChatTurnServiceTest {
         Mockito.`when`(store.lockOwnedChat(userId, chatId)).thenReturn(true)
         Mockito.`when`(store.findByIdempotencyKey(userId, chatId, idempotencyKey)).thenReturn(null)
         Mockito.`when`(store.findGenerating(userId, chatId)).thenReturn(null)
-        Mockito.`when`(store.insert(anyValue(), anyValue(), anyValue(), anyValue(), anyValue(), Mockito.anyLong()))
+        Mockito.`when`(store.insert(anyValue(), anyValue(), anyValue(), anyValue(), anyValue(), Mockito.anyLong(), eqValue(false)))
             .thenAnswer { generatingTurn(userId, chatId, it.getArgument(0), idempotencyKey, it.getArgument(4)) }
         Mockito.`when`(messages.findByChatIdOrderByCreatedAtAscIdAsc(chatId)).thenReturn(emptyList())
         Mockito.`when`(messages.save(anyValue())).thenAnswer { it.getArgument<ChatMessageEntity>(0) }
@@ -874,7 +875,7 @@ class ChatTurnServiceTest {
         val freshKey = UUID.randomUUID()
         Mockito.`when`(store.findByIdempotencyKey(userId, chatId, freshKey)).thenReturn(null)
         Mockito.`when`(store.findGenerating(userId, chatId)).thenReturn(null)
-        Mockito.`when`(store.insert(anyValue(), anyValue(), anyValue(), anyValue(), anyValue(), Mockito.anyLong()))
+        Mockito.`when`(store.insert(anyValue(), anyValue(), anyValue(), anyValue(), anyValue(), Mockito.anyLong(), eqValue(false)))
             .thenAnswer { generatingTurn(userId, chatId, it.getArgument(0), freshKey, it.getArgument(4)) }
         Mockito.`when`(messages.save(anyValue())).thenAnswer { it.getArgument<ChatMessageEntity>(0) }
         val canonical = assertIs<ChatTurnRequestResolution.StartGeneration>(
@@ -922,7 +923,7 @@ class ChatTurnServiceTest {
         val freshKey = UUID.randomUUID()
         Mockito.`when`(store.findByIdempotencyKey(userId, chatId, freshKey)).thenReturn(null)
         Mockito.`when`(store.findGenerating(userId, chatId)).thenReturn(null)
-        Mockito.`when`(store.insert(anyValue(), anyValue(), anyValue(), anyValue(), anyValue(), Mockito.anyLong()))
+        Mockito.`when`(store.insert(anyValue(), anyValue(), anyValue(), anyValue(), anyValue(), Mockito.anyLong(), eqValue(false)))
             .thenAnswer { generatingTurn(userId, chatId, it.getArgument(0), freshKey, it.getArgument(4)) }
         Mockito.`when`(messages.save(anyValue())).thenAnswer { it.getArgument<ChatMessageEntity>(0) }
         val canonical = assertIs<ChatTurnRequestResolution.StartGeneration>(
@@ -952,7 +953,7 @@ class ChatTurnServiceTest {
         Mockito.`when`(store.lockOwnedChat(userId, chatId)).thenReturn(true)
         Mockito.`when`(store.findByIdempotencyKey(userId, chatId, canonicalKey)).thenReturn(null)
         Mockito.`when`(store.findGenerating(userId, chatId)).thenReturn(null)
-        Mockito.`when`(store.insert(anyValue(), anyValue(), anyValue(), anyValue(), anyValue(), Mockito.anyLong()))
+        Mockito.`when`(store.insert(anyValue(), anyValue(), anyValue(), anyValue(), anyValue(), Mockito.anyLong(), eqValue(false)))
             .thenAnswer {
                 generatingTurn(userId, chatId, it.getArgument(0), canonicalKey, it.getArgument(4))
             }
@@ -1163,7 +1164,7 @@ class ChatTurnServiceTest {
         Mockito.`when`(store.lockOwnedChat(userId, chatId)).thenReturn(true)
         Mockito.`when`(store.findByIdempotencyKey(userId, chatId, key)).thenReturn(null)
         Mockito.`when`(store.findGenerating(userId, chatId)).thenReturn(null)
-        Mockito.`when`(store.insert(anyValue(), anyValue(), anyValue(), anyValue(), anyValue(), Mockito.anyLong()))
+        Mockito.`when`(store.insert(anyValue(), anyValue(), anyValue(), anyValue(), anyValue(), Mockito.anyLong(), eqValue(false)))
             .thenAnswer { generatingTurn(userId, chatId, it.getArgument(0), key, it.getArgument(4)) }
         Mockito.`when`(messages.save(anyValue())).thenAnswer { it.getArgument<ChatMessageEntity>(0) }
         Mockito.`when`(messages.findByChatIdOrderByCreatedAtAscIdAsc(chatId)).thenReturn(listOf(earlier))

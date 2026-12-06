@@ -22,6 +22,8 @@ import io.uliss.note_service.repository.RetrievedChunk
 import io.uliss.note_service.service.tool.NoteSearch
 import io.uliss.note_service.service.tool.NotesSearchProperties
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 import org.mockito.Mockito
 import org.springframework.ai.chat.client.ChatClient
 import org.springframework.ai.chat.messages.AssistantMessage
@@ -130,7 +132,7 @@ class AssistantServiceToolCallingTest {
         Mockito.verify(chatTurnService, Mockito.times(4)).extendLease(turn)
     }
 
-    private fun startTurn(): ChatTurn {
+    private fun startTurn(webSearchRequested: Boolean = false): ChatTurn {
         val turn = ChatTurn(
             id = turnId,
             userId = userId,
@@ -141,19 +143,22 @@ class AssistantServiceToolCallingTest {
             attempt = 1,
             leaseUntil = Instant.now().plusSeconds(60),
             retryAfterMs = 60_000,
+            webSearchRequested = webSearchRequested,
         )
         val history = listOf(
             ChatMessageEntity(chatId, ChatMessageRole.USER, "What music do I like?", ChatMessageStatus.COMPLETE, turnId),
         )
-        Mockito.`when`(chatTurnService.resolveTurnRequest(eqValue(userId), eqValue(chatId), eqValue(turnId), eqValue("What music do I like?"), anyValue(), anyValue()))
+        Mockito.`when`(chatTurnService.resolveTurnRequest(eqValue(userId), eqValue(chatId), eqValue(turnId), eqValue("What music do I like?"), anyValue(), anyValue(), eqValue(webSearchRequested)))
             .thenReturn(ChatTurnRequestResolution.StartGeneration(turn, history))
         Mockito.`when`(chatTurnService.extendLease(turn)).thenReturn(true)
         return turn
     }
 
-    @Test
-    fun `the model's notes search runs through the tool loop and feeds the reply`() {
-        startTurn()
+    @ParameterizedTest
+    @ValueSource(booleans = [false, true])
+    fun `notes search works when either web search gate is off`(webSearchRequested: Boolean) {
+        startTurn(webSearchRequested)
+        if (!webSearchRequested) enableWebSearch()
         Mockito.`when`(
             chatTurnService.finishGenerationAttempt(
                 eqValue(userId), eqValue(chatId), eqValue(turnId), eqValue(1),
@@ -166,7 +171,9 @@ class AssistantServiceToolCallingTest {
             listOf(RetrievedChunk(UUID.randomUUID(), 0, "Loves Satori.", 0.9, "Satori", Instant.EPOCH))
         }
 
-        val events = assistantService(model).streamReply(userId, chatId, turnId, "What music do I like?", search).events
+        val events = assistantService(model).streamReply(
+            userId, chatId, turnId, "What music do I like?", search, webSearchRequested = webSearchRequested,
+        ).events
 
         StepVerifier.create(events)
             .expectNext(
@@ -186,7 +193,7 @@ class AssistantServiceToolCallingTest {
         model.prompts.forEach { prompt ->
             val options = prompt.options as ToolCallingChatOptions
             assertEquals(listOf("searchNotes"), options.toolCallbacks?.map { it.toolDefinition.name() })
-            assertTrue(prompt.instructions.none { "Use searchWeb" in it.text.orEmpty() })
+            assertTrue(prompt.instructions.none { "Public web search:" in it.text.orEmpty() })
             assertEquals(chatId.toString(), (prompt.options as OpenAiResponsesChatOptions).promptCacheKey)
         }
         val saved = captorFor<String>(String::class.java)
@@ -200,7 +207,7 @@ class AssistantServiceToolCallingTest {
 
     @Test
     fun `web search runs inside the tool loop and cited sources become durable links`() {
-        startTurn()
+        startTurn(webSearchRequested = true)
         val answer = "Satori came out in 1971 [1][web-source-1]."
         val displayed = "Satori came out in 1971 [1](<https://catalog.example/satori>)."
         enableWebSearch()
@@ -213,7 +220,7 @@ class AssistantServiceToolCallingTest {
 
         StepVerifier.create(assistantService(webModel).streamReply(userId, chatId, turnId, "What music do I like?", { _, _, _ ->
             error("Unexpected notes search")
-        }).events)
+        }, webSearchRequested = true).events)
             .expectNext(
                 AssistantStreamEvent.Activity(AssistantActivity.SEARCHING_WEB),
                 AssistantStreamEvent.Activity(AssistantActivity.THINKING),
@@ -230,7 +237,7 @@ class AssistantServiceToolCallingTest {
 
     @Test
     fun `notes rounds do not restore the web search budget`() {
-        startTurn()
+        startTurn(webSearchRequested = true)
         enableWebSearch()
         val webModel = SearchingModel(toolName = "searchWeb", subsequentTools = listOf("searchNotes", "searchWeb"))
         var notesCalls = 0
@@ -242,7 +249,7 @@ class AssistantServiceToolCallingTest {
         val reply = assistantService(webModel).streamReply(userId, chatId, turnId, "What music do I like?", { _, _, _ ->
             notesCalls += 1
             emptyList()
-        })
+        }, webSearchRequested = true)
         StepVerifier.create(reply.events.filter { it !is AssistantStreamEvent.Activity })
             .assertNext { event -> assertTrue((event as AssistantStreamEvent.AppendText).text.contains("search limit")) }
             .expectNext(AssistantStreamEvent.GenerationCompleted)
@@ -255,7 +262,7 @@ class AssistantServiceToolCallingTest {
 
     @Test
     fun `a reply interrupted after a web citation keeps its resolved link`() {
-        startTurn()
+        startTurn(webSearchRequested = true)
         enableWebSearch()
         val webModel = SearchingModel(toolName = "searchWeb", answer = "Satori [1][web-source-1]", failAfterAnswer = true)
         val displayed = "Satori [1](<https://catalog.example/satori>)"
@@ -266,7 +273,7 @@ class AssistantServiceToolCallingTest {
         Mockito.`when`(chatTurnService.finishGenerationAttempt(userId, chatId, turnId, 1, displayed, ChatTurnStatus.PARTIAL))
             .thenReturn(true)
 
-        val reply = assistantService(webModel).streamReply(userId, chatId, turnId, "What music do I like?", { _, _, _ -> emptyList() })
+        val reply = assistantService(webModel).streamReply(userId, chatId, turnId, "What music do I like?", { _, _, _ -> emptyList() }, webSearchRequested = true)
         StepVerifier.create(reply.events.filter { it !is AssistantStreamEvent.Activity })
             .expectNext(AssistantStreamEvent.AppendText(displayed))
             .verifyError(IllegalStateException::class.java)

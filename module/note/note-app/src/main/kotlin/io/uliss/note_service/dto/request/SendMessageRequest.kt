@@ -7,4 +7,5 @@ data class SendMessageRequest(
     @field:NotBlank
     @field:Size(max = 8000)
     val content: String,
+    val webSearchRequested: Boolean = false,
 )
