@@ -7,7 +7,6 @@ import {
 } from '@uliss/design-system'
 import {AuthRequiredError} from '../auth/apiClient'
 import {NoteApiError, notifyNotesChanged, requestChatSummary} from '../notes/noteApi'
-import {useFeatureFlag} from '../lib/featureFlags'
 import {generateClientUuid} from '../lib/clientUuid'
 import {EMOJI_DATA_URL} from '../lib/emojiData'
 import {ContextPanel, PanelFact, PanelSection, usePanelOpen} from '../ui/ContextPanel'
@@ -188,7 +187,6 @@ export function ChatPage({newChat = false}: { newChat?: boolean }) {
     const [hasMore, setHasMore] = useState(false)
     const [isLoadingOlder, setIsLoadingOlder] = useState(false)
     const [draft, setDraft] = useState('')
-    const webSearchAvailable = useFeatureFlag('chat-web-search')
     const [webSearchSelected, setWebSearchSelected] = useState(false)
     const [panelOpen, togglePanel, closePanel] = usePanelOpen()
     const [chatMeta, setChatMeta] = useState<Chat | null>(null)
@@ -674,7 +672,7 @@ export function ChatPage({newChat = false}: { newChat?: boolean }) {
             idempotencyKey: generateClientUuid(),
             initial,
             content,
-            webSearchRequested: webSearchAvailable && webSearchSelected,
+            webSearchRequested: webSearchSelected,
             afterMessageId: persistedMessagesRef.current.at(-1)?.id,
         }
         pendingChatRequestRef.current = request
@@ -1037,7 +1035,7 @@ export function ChatPage({newChat = false}: { newChat?: boolean }) {
                     || (generationPhase === 'settling' && !!pendingChatRequestRef.current)}
                 onStop={stopGeneration}
                 action={composerAction}
-                inlineAction={webSearchAvailable && <IconButton
+                inlineAction={<IconButton
                     s={34}
                     title={t.webSearch}
                     aria-pressed={webSearchSelected}

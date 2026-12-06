@@ -23,7 +23,7 @@ import io.uliss.note_service.service.tool.NoteSearch
 import io.uliss.note_service.service.tool.NotesSearchProperties
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
-import org.junit.jupiter.params.provider.ValueSource
+import org.junit.jupiter.params.provider.CsvSource
 import org.mockito.Mockito
 import org.springframework.ai.chat.client.ChatClient
 import org.springframework.ai.chat.messages.AssistantMessage
@@ -155,10 +155,14 @@ class AssistantServiceToolCallingTest {
     }
 
     @ParameterizedTest
-    @ValueSource(booleans = [false, true])
-    fun `notes search works when either web search gate is off`(webSearchRequested: Boolean) {
+    @CsvSource("false,false,false", "false,true,true", "true,false,true", "true,true,true")
+    fun `notes search works independently of web search availability`(
+        webSearchRequested: Boolean,
+        webSearchFlag: Boolean,
+        expectedWebSearch: Boolean,
+    ) {
         startTurn(webSearchRequested)
-        if (!webSearchRequested) enableWebSearch()
+        if (webSearchFlag) enableWebSearch()
         Mockito.`when`(
             chatTurnService.finishGenerationAttempt(
                 eqValue(userId), eqValue(chatId), eqValue(turnId), eqValue(1),
@@ -192,8 +196,9 @@ class AssistantServiceToolCallingTest {
         assertEquals(2, model.prompts.size)
         model.prompts.forEach { prompt ->
             val options = prompt.options as ToolCallingChatOptions
-            assertEquals(listOf("searchNotes"), options.toolCallbacks?.map { it.toolDefinition.name() })
-            assertTrue(prompt.instructions.none { "Public web search:" in it.text.orEmpty() })
+            val expectedTools = if (expectedWebSearch) listOf("searchNotes", "searchWeb") else listOf("searchNotes")
+            assertEquals(expectedTools, options.toolCallbacks?.map { it.toolDefinition.name() })
+            assertEquals(expectedWebSearch, prompt.instructions.any { "Public web search:" in it.text.orEmpty() })
             assertEquals(chatId.toString(), (prompt.options as OpenAiResponsesChatOptions).promptCacheKey)
         }
         val saved = captorFor<String>(String::class.java)

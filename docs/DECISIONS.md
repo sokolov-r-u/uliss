@@ -273,3 +273,12 @@ one it replaces. Format: see the repository `AGENTS.md` ("Architecture decisions
 - **Consequences**: Old clients and existing turns default to search off. The user feature API exposes the
   flag for presentation, and the note service enforces it independently.
 - **Source**: Task `2026-12-06-chat-web-search-per-message.md`.
+
+## 2026-12-06 — Enable chat web search independently for a message
+
+- **Context:** This supersedes the flag gating in “Opt in to web search for each chat turn” and
+  the note-service decision “Make external chat search opt-in.”
+- **Decision:** Expose the web tool when the persisted per-message request is true or the turn owner's
+  `chat-web-search` flag is true. The chat composer always offers the per-message choice.
+- **Consequences:** With the flag off, only explicitly selected turns can use the tool. A retry reuses the saved choice.
+- **Source:** PR #127 and `docs/tasks/2026-12-06-chat-web-search-availability.md`.

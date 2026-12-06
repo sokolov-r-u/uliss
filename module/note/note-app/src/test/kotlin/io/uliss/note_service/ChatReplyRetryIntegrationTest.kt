@@ -63,15 +63,18 @@ class ChatReplyRetryIntegrationTest : NoteIntegrationTest() {
 
     private val streamResponseSpec = Mockito.mock(ChatClient.StreamResponseSpec::class.java)
 
-    private fun provider(vararg replies: Flux<ChatResponse>) {
+    private fun provider(vararg replies: Flux<ChatResponse>): ChatClient.ChatClientRequestSpec {
         val requestSpec = Mockito.mock(ChatClient.ChatClientRequestSpec::class.java)
         Mockito.`when`(chatClient.prompt()).thenReturn(requestSpec)
         Mockito.`when`(requestSpec.system(ChatPrompts.CHAT_SYSTEM_PROMPT)).thenReturn(requestSpec)
+        Mockito.`when`(requestSpec.system(ChatPrompts.CHAT_SYSTEM_PROMPT_WITH_WEB)).thenReturn(requestSpec)
         Mockito.`when`(requestSpec.messages(anyValue<List<Message>>())).thenReturn(requestSpec)
         Mockito.`when`(requestSpec.options(anyValue<OpenAiResponsesChatOptions.Builder>())).thenReturn(requestSpec)
         Mockito.`when`(requestSpec.tools(anyValue<Any>())).thenReturn(requestSpec)
+        Mockito.`when`(requestSpec.tools(anyValue<Any>(), anyValue<Any>())).thenReturn(requestSpec)
         Mockito.`when`(requestSpec.stream()).thenReturn(streamResponseSpec)
         Mockito.`when`(streamResponseSpec.chatResponse()).thenReturn(replies.first(), *replies.drop(1).toTypedArray())
+        return requestSpec
     }
 
     private fun text(vararg chunks: String): Flux<ChatResponse> =
@@ -102,7 +105,7 @@ class ChatReplyRetryIntegrationTest : NoteIntegrationTest() {
     fun `a retry replaces a failed reply in the same turn and a repeated retry only replays it`() {
         val userId = UUID.randomUUID()
         val chat = chatRepository.save(ChatEntity(userId, "Retry"))
-        provider(failure(), text("New", " answer"))
+        val requestSpec = provider(failure(), text("New", " answer"))
         val turnId = send(userId, chat.id, "Question", webSearchRequested = true)
         val failed = reply(turnId)
         assertEquals(ChatMessageStatus.FAILED, failed.status)
@@ -113,6 +116,7 @@ class ChatReplyRetryIntegrationTest : NoteIntegrationTest() {
             content { string(Matchers.containsString("event:done")) }
         }.andReturn().response.contentAsString
         assertTrue(retried.contains("event:append"))
+        Mockito.verify(requestSpec, Mockito.times(2)).system(ChatPrompts.CHAT_SYSTEM_PROMPT_WITH_WEB)
 
         val messages = chatMessageRepository.findByChatIdOrderByCreatedAtAscIdAsc(chat.id)
         assertEquals(listOf(ChatMessageRole.USER, ChatMessageRole.ASSISTANT), messages.map { it.role })

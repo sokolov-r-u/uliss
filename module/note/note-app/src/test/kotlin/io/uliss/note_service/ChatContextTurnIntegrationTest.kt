@@ -180,13 +180,13 @@ class ChatContextTurnIntegrationTest : NoteIntegrationTest() {
     }
 
     @Test
-    fun `web search is registered only for a targeted user who opts in`() {
+    fun `web search is registered for a targeted user or an opted-in message`() {
         val enabledUser = UUID.randomUUID()
         val otherUser = UUID.randomUUID()
         featureFlags.enableFor(FeatureFlagKeys.CHAT_WEB_SEARCH, enabledUser.toString())
         val enabledChat = chatRepository.save(ChatEntity(enabledUser, "Targeted"))
         val otherChat = chatRepository.save(ChatEntity(otherUser, "Default"))
-        provider(text("First answer"), text("Second answer"), text("Third answer"))
+        provider(text("First answer"), text("Second answer"), text("Third answer"), text("Fourth answer"))
 
         fun hasWebTool(): Boolean = Mockito.mockingDetails(requestSpec).invocations.last { it.method.name == "tools" }
             .arguments.any { it is WebSearchTool }
@@ -194,8 +194,10 @@ class ChatContextTurnIntegrationTest : NoteIntegrationTest() {
         send(enabledUser, enabledChat.id, "Check a public fact", webSearchRequested = true)
         assertTrue(hasWebTool())
         send(enabledUser, enabledChat.id, "Check another public fact")
-        assertFalse(hasWebTool())
+        assertTrue(hasWebTool())
         send(otherUser, otherChat.id, "Check a public fact", webSearchRequested = true)
+        assertTrue(hasWebTool())
+        send(otherUser, otherChat.id, "Check another public fact")
         assertFalse(hasWebTool())
         Mockito.verifyNoInteractions(openAiWebSearch)
     }

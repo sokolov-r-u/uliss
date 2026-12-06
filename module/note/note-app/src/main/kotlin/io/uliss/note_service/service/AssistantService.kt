@@ -174,7 +174,7 @@ class AssistantService(
                         activities.tryEmitNext(AssistantStreamEvent.Activity(AssistantActivity.THINKING))
                     },
                 )
-                val webSearchEnabled = resolution.turn.webSearchRequested && featureFlags.getBooleanValue(
+                val webSearchEnabled = resolution.turn.webSearchRequested || featureFlags.getBooleanValue(
                     FeatureFlagKeys.CHAT_WEB_SEARCH, false, ImmutableContext(resolution.turn.userId.toString()),
                 )
                 val webTool = if (webSearchEnabled) WebSearchTool(
