@@ -8,7 +8,11 @@ import java.util.Locale
 
 object EvalReport {
     fun compatible(before: EvalRun, after: EvalRun): Boolean =
-        before.corpus == after.corpus && before.rubric == after.rubric && before.judge == after.judge
+        before.corpus == after.corpus && before.rubric == after.rubric && before.judge == after.judge &&
+            scope(before) == scope(after)
+
+    fun scope(run: EvalRun): String = run.scope
+        ?: if (run.variants.any { it.settings["web-search"] == "fixture" }) "web-search" else "full"
 
     fun equivalentApiSettings(before: EvalVariant, after: EvalVariant): Boolean {
         fun tokenLimit(variant: EvalVariant) = variant.settings["max-output-tokens"]
@@ -16,7 +20,7 @@ object EvalReport {
         return before.model == after.model && before.chatEffort == after.chatEffort &&
             before.summaryEffort == after.summaryEffort && before.chatVerbosity == after.chatVerbosity &&
             before.summaryVerbosity == after.summaryVerbosity && tokenLimit(before) == tokenLimit(after) &&
-            listOf("temperature", "top-p", "timeout", "max-retries").all { before.settings[it] == after.settings[it] }
+            listOf("temperature", "chat-temperature", "top-p", "timeout", "max-retries").all { before.settings[it] == after.settings[it] }
     }
 
     fun complete(run: EvalRun, results: List<EvalResult>): Boolean =
@@ -54,7 +58,7 @@ object EvalReport {
         }.toSet()
         val previousAverages = averages(paired.map(old::getValue))
         val currentAverages = averages(paired.map(new::getValue))
-        val expected = afterRun?.let { it.expectedCases / it.variants.size } ?: (old.keys + new.keys).size
+        val expected = maxOf(afterRun?.let { it.expectedCases / it.variants.size } ?: 0, (old.keys + new.keys).size)
         val expectedCriteria = afterRun?.criteriaByScenario.orEmpty()
         return buildString {
             appendLine("Comparing `$beforeLabel` with `$afterLabel`. Paired results: ${paired.size}/$expected.")
@@ -162,7 +166,7 @@ object EvalReport {
             } else {
                 appendLine("No comparable earlier run.")
             }
-            skipped.forEach { appendLine("\nSkipped `${it.id}`: corpus, rubric or judge differs.") }
+            skipped.forEach { appendLine("\nSkipped `${it.id}`: corpus, rubric, judge or scope differs.") }
         }
 
     fun csv(results: List<EvalResult>): String = buildString {

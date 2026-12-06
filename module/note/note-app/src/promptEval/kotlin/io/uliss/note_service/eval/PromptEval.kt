@@ -43,6 +43,10 @@ fun main(args: Array<String>) {
 
 private fun manageHistory(args: Array<String>, history: EvalHistory) {
     when (args.firstOrNull()) {
+        "html" -> {
+            require(args.size == 1) { "Usage: promptEvalHistory html" }
+            history.rebuildHtml()
+        }
         "compare" -> {
             require(args.size == 3) { "Usage: compare BEFORE_RUN AFTER_RUN" }
             val before = history.run(args[1])
@@ -67,7 +71,7 @@ private fun manageHistory(args: Array<String>, history: EvalHistory) {
             history.save(updated)
             publish(history, updated)
         }
-        else -> error("Usage: promptEvalHistory {compare BEFORE_RUN AFTER_RUN | link-pr RUN_ID PR_URL [VARIANT]}")
+        else -> error("Usage: promptEvalHistory {html | compare BEFORE_RUN AFTER_RUN | link-pr RUN_ID PR_URL [VARIANT]}")
     }
 }
 
@@ -206,6 +210,7 @@ private fun publish(history: EvalHistory, run: EvalRun) {
     history.report(run.id, "report.md", EvalReport.report(run, rows, previous, history, skipped))
     history.report(run.id, "scores.csv", EvalReport.csv(rows))
     history.updateIndex()
+    history.rebuildHtml()
 }
 
 private fun git(vararg args: String): String {
