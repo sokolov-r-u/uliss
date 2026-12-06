@@ -39,6 +39,8 @@ export interface ChatDockProps {
     onMic?: () => void
     /** Dictation; replaces `onMic`. Without it the mic is the plain tile governed by `voiceDisabled`. */
     voice?: ChatDockVoice
+    /** An optional control between the message field and the voice controls. */
+    inlineAction?: ReactNode
     /** Centred above the field — reserved for ActionChip. */
     children?: ReactNode
     className?: string
@@ -58,6 +60,7 @@ export function ChatDock({
                              onStop,
                              onMic,
                              voice,
+                             inlineAction,
                              children,
                              className,
                          }: ChatDockProps) {
@@ -157,6 +160,7 @@ export function ChatDock({
                         }}
                     />
                 )}
+                {inlineAction}
                 {recording ? (
                     <>
                         <IconButton s={34} title={t.stopRecording} disabled={disabled} onClick={voice?.onStop} style={tile}>

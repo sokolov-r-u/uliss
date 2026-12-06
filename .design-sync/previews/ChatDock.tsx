@@ -1,4 +1,4 @@
-import {ActionChip, ChatDock} from '@uliss/design-system'
+import {ActionChip, ChatDock, Icon, IconButton} from '@uliss/design-system'
 import {useState} from 'react'
 import {Ground} from '../preview-kit/Ground'
 
@@ -8,6 +8,21 @@ export const Empty = () => {
         <Ground width={380} pad={0}>
             <ChatDock placeholder="Write a thought…" value={draft} onChange={(e) => setDraft(e.target.value)}
                       onSubmit={(e) => e.preventDefault()} voiceDisabled/>
+        </Ground>
+    )
+}
+
+export const WithWebSearch = () => {
+    const [selected, setSelected] = useState(false)
+    return (
+        <Ground width={380} pad={0}>
+            <ChatDock value="" onChange={() => undefined} voiceDisabled inlineAction={
+                <IconButton title="Web search" s={34} aria-pressed={selected}
+                            color={selected ? 'var(--accent-2)' : 'var(--cream-dim)'}
+                            onClick={() => setSelected(!selected)}>
+                    <Icon name="globe" size={18}/>
+                </IconButton>
+            }/>
         </Ground>
     )
 }

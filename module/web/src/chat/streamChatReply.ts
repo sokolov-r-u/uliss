@@ -28,6 +28,7 @@ type StreamOptions = {
     /** `pending` data: milliseconds until the generating request's lease ends. */
     onPending?: (retryAfterMs: number) => void
     signal?: AbortSignal
+    webSearchRequested?: boolean
 }
 
 export class ChatStreamHttpError extends Error {
@@ -44,7 +45,7 @@ export async function streamAssistantReply(
     idempotencyKey: string,
     opts: StreamOptions,
 ): Promise<StreamOutcome> {
-    return streamReply(`/note/chats/${segment(chatId)}/messages`, {content, idempotencyKey}, opts)
+    return streamReply(`/note/chats/${segment(chatId)}/messages`, {content, idempotencyKey, webSearchRequested: opts.webSearchRequested}, opts)
 }
 
 /** Regenerates the failed or interrupted reply [messageId] of turn [turnId] in place; the same events follow. */
@@ -73,7 +74,7 @@ export async function streamInitialAssistantReply(
     idempotencyKey: string,
     opts: InitialStreamOptions,
 ): Promise<StreamOutcome> {
-    return streamReply('/note/chats', {content, idempotencyKey}, opts)
+    return streamReply('/note/chats', {content, idempotencyKey, webSearchRequested: opts.webSearchRequested}, opts)
 }
 
 /** `title` data is `{"title": "..."}`; anything else is ignored. */
@@ -125,7 +126,7 @@ function appendText(data: string): string {
 /** A send carries its text and key; a retry has neither. */
 async function streamReply(
     path: string,
-    send: { content?: string, idempotencyKey?: string },
+    send: { content?: string, idempotencyKey?: string, webSearchRequested?: boolean },
     opts: StreamOptions & Partial<Pick<InitialStreamOptions, 'onChatId' | 'onTitle'>>,
 ): Promise<StreamOutcome> {
     // `Accept: text/event-stream` — the handler's `produces` is SSE-only, and `authFetch`
@@ -148,7 +149,10 @@ async function streamReply(
         const res = await authFetch(path, {
             method: 'POST',
             headers,
-            body: send.content === undefined ? undefined : JSON.stringify({content: send.content}),
+            body: send.content === undefined ? undefined : JSON.stringify({
+                content: send.content,
+                webSearchRequested: send.webSearchRequested || undefined,
+            }),
             signal,
         })
         if (!res.ok) throw new ChatStreamHttpError(res.status, await errorCode(res))

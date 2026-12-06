@@ -8,7 +8,7 @@ import React from 'react'
 export type IconName =
     | 'menu' | 'close' | 'journal' | 'arrowUp' | 'stop' | 'arrowIn' | 'arrowOut' | 'sort'
     | 'plus' | 'star' | 'pulse' | 'noteDoc' | 'chatBubble' | 'filter' | 'tick'
-    | 'chevron' | 'caret' | 'search' | 'summary' | 'cal' | 'gear' | 'collapse'
+    | 'chevron' | 'caret' | 'search' | 'globe' | 'summary' | 'cal' | 'gear' | 'collapse'
     | 'panelRight' | 'dots' | 'node' | 'constellation' | 'mic' | 'tag'
     | 'edit' | 'listBullet' | 'listNumbered' | 'undo' | 'redo' | 'retry' | 'trash' | 'crop'
 
@@ -46,6 +46,7 @@ const GLYPHS: Record<IconName, Glyph> = {
     chevron: {d: 'M6 9l6 6 6-6', sw: 1.8, cap: 'round', join: 'round'},
     caret: {d: 'M15 6l-6 6 6 6', sw: 1.7, cap: 'round', join: 'round'},
     search: {circle: [10.5, 10.5, 6.5], d: 'M20 20l-4.6-4.6', sw: 1.6, cap: 'round'},
+    globe: {circle: [12, 12, 9], d: 'M3 12h18 M12 3c-6 5-6 13 0 18 M12 3c6 5 6 13 0 18', sw: 1.6},
     summary: {d: 'M5 6h14M5 11h14M5 16h8', extra: 'M19.5 15.5l1.6 1.6-4 4-1.7.1.1-1.7z', sw: 1.6},
     cal: {rect: [3.5, 5, 17, 15.5], d: 'M3.5 9.5h17M8 3.5v3M16 3.5v3', sw: 1.5},
     gear: {
