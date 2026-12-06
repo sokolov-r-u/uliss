@@ -148,7 +148,7 @@ class OpenAiResponsesContractTest {
             for (request in requests) {
                 val body = request.body
                 assertEquals("/v1/responses", request.path)
-                assertEquals("gpt-5.6-luna", body.path("model").asString())
+                assertEquals("gpt-6-luna", body.path("model").asString())
                 assertEquals("none", body.at("/reasoning/effort").asString())
                 assertEquals("low", body.at("/text/verbosity").asString())
                 assertEquals("chat-test", body.path("prompt_cache_key").asString())

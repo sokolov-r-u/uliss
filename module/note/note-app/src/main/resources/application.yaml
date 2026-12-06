@@ -44,7 +44,7 @@ spring:
       chat:
         api: responses
       responses:
-        model: ${OPENAI_CHAT_MODEL:gpt-5.6-luna}
+        model: ${OPENAI_CHAT_MODEL:gpt-6-luna}
         # OutboxLeasePolicy derives the summary lease from these; keep it within 6 minutes.
         timeout: 60s
         max-retries: 2

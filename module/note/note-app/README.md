@@ -13,7 +13,7 @@ migrations, never edited by hand.
 
 Text generation uses the provider-neutral Spring AI `ChatClient` with OpenAI Responses
 (`/v1/responses`, `spring.ai.openai.chat.api=responses`). Model and SDK settings are under
-`spring.ai.openai.responses`; `OPENAI_CHAT_MODEL` overrides the default `gpt-5.6-luna`.
+`spring.ai.openai.responses`; `OPENAI_CHAT_MODEL` overrides the default `gpt-6-luna`.
 RAG uses Spring AI's `EmbeddingModel` with OpenAI `text-embedding-3-small` at 1536 dimensions;
 `OPENAI_EMBEDDING_MODEL` overrides it. The required credential is `OPENAI_API_KEY`.
 
@@ -59,8 +59,8 @@ For a focused run on Responses, select `chat` (single-turn and dialogue) or `sum
 use separate runs with the same judge and settings to try a chat temperature:
 
 ```bash
-PROMPT_EVAL_JUDGE_MODEL=gpt-6-luna ./gradlew :note:promptEval --args='chat --repeats=3 --parallelism=2 --description="Luna 6 · default temperature"'
-PROMPT_EVAL_JUDGE_MODEL=gpt-6-luna ./gradlew :note:promptEval --args='chat --repeats=3 --parallelism=2 --temperature=0.7 --description="Luna 6 · temperature 0.7"'
+OPENAI_CHAT_MODEL=gpt-6-luna PROMPT_EVAL_JUDGE_MODEL=gpt-6-luna ./gradlew :note:promptEval --args='chat --repeats=3 --parallelism=2 --description="Luna 6 · default temperature"'
+OPENAI_CHAT_MODEL=gpt-6-luna PROMPT_EVAL_JUDGE_MODEL=gpt-6-luna ./gradlew :note:promptEval --args='chat --repeats=3 --parallelism=2 --temperature=0.7 --description="Luna 6 · temperature 0.7"'
 ./gradlew :note:promptEval --args='summary'
 ```
 

@@ -1129,3 +1129,13 @@ one it replaces. Format: see the repository `AGENTS.md` ("Architecture decisions
 - **Consequences:** Prompt formatting makes transcript and reference boundaries explicit without changing the note
   output format or the diagnostic log configuration.
 - **Source:** Task `2026-12-04-chat-web-search.md`.
+
+## 2026-12-06 — Default the OpenAI text model to GPT-6 Luna
+
+- **Context:** The Responses migration preserved GPT-5.6 Luna as its comparison baseline. The December 6
+  GPT-6 Luna evaluation is the baseline for subsequent sampling experiments.
+- **Decision:** Default new deployments to `gpt-6-luna` in the note-service configuration and environment
+  template. Keep `OPENAI_CHAT_MODEL` as an explicit override and retain the current per-purpose reasoning settings.
+- **Consequences:** Deployments with an explicit model override must update that value to use the new default model.
+  The chat-temperature experiment is confined to the manual evaluation runner.
+- **Source:** Task `2026-12-06-prompt-eval-html-history.md`.
