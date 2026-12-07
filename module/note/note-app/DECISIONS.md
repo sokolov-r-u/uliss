@@ -1154,3 +1154,12 @@ one it replaces. Format: see the repository `AGENTS.md` ("Architecture decisions
 - **Decision:** Use the original chat prompt with one added rule. Consider the previous reply and avoid repeating
   the same conversational move when the latest turn calls for something different.
 - **Source:** Task `2026-12-06-chat-dialogue-prompt.md`.
+
+## 2026-12-07 — Match the user's tone in chat
+
+- **Context:** The manual comparison of the previous prompt experiment highlighted unwanted poetic
+  interpretations of an ordinary observation.
+- **Decision:** Test the original chat prompt with guidance to follow the user's tone, use plain language for
+  ordinary conversation, and develop concrete distinctions when analysis helps. This candidate replaces the
+  previous experiment's instruction on consecutive conversational moves.
+- **Source:** Task `2026-12-06-chat-dialogue-prompt.md`.
