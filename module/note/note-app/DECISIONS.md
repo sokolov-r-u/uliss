@@ -1163,3 +1163,11 @@ one it replaces. Format: see the repository `AGENTS.md` ("Architecture decisions
   ordinary conversation, and develop concrete distinctions when analysis helps. This candidate replaces the
   previous experiment's instruction on consecutive conversational moves.
 - **Source:** Task `2026-12-06-chat-dialogue-prompt.md`.
+
+## 2026-12-07 — Let a brief response carry a conversational turn
+
+- **Context:** The tone-only experiment did not remove the repeated figurative interpretations of ordinary
+  observations.
+- **Decision:** Test the original chat prompt with a focused change. A brief response to a concrete detail or one
+  focused question can stand on its own. Add a new idea when it advances the conversation.
+- **Source:** Task `2026-12-06-chat-dialogue-prompt.md`.
