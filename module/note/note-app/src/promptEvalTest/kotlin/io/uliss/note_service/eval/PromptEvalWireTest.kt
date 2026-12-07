@@ -14,6 +14,7 @@ import io.uliss.note_service.model.ChatMessageRole
 import io.uliss.note_service.util.ChatPrompts
 import java.net.InetSocketAddress
 import java.util.concurrent.LinkedBlockingQueue
+import kotlin.test.assertFalse
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import org.junit.jupiter.api.Test
@@ -49,6 +50,7 @@ class PromptEvalWireTest {
                 assertTrue(schema.path("properties").has("title"))
                 val effort = if (api == EvalApi.RESPONSES) body.at("/reasoning/effort") else body.path("reasoning_effort")
                 assertEquals("medium", effort.asString())
+                if (api == EvalApi.RESPONSES) assertFalse(body.has("temperature"))
                 schema
             }
         }
@@ -76,12 +78,14 @@ class PromptEvalWireTest {
         )
         withWire(EvalApi.CHAT_COMPLETIONS, listOf("text/event-stream" to first, "text/event-stream" to second)) { client, calls ->
             val answers = mutableListOf<EvalAnswer>()
-            EvalGenerator(client, variant(EvalApi.CHAT_COMPLETIONS), json).generate(scenario, answers::add)
+            EvalGenerator(client, variant(EvalApi.CHAT_COMPLETIONS).copy(settings = mapOf("chat-temperature" to "0.7")), json)
+                .generate(scenario, answers::add)
             assertEquals("You liked the pauses.", answers.single().text)
             assertEquals(listOf("books"), answers.single().toolQueries)
             assertTrue(answers.single().toolResults.single().contains("Liked the pauses"))
             val body = calls.first().second
             assertEquals("none", body.path("reasoning_effort").asString())
+            assertEquals(0.7, body.path("temperature").asDouble())
             assertEquals("low", body.path("verbosity").asString())
             assertEquals(true, body.path("stream").asBoolean())
             assertTrue(body.path("messages").toString().contains(ChatPrompts.CHAT_SYSTEM_PROMPT.take(60)))
@@ -96,11 +100,26 @@ class PromptEvalWireTest {
         val scenario = EvalScenario("standard", ScenarioKind.CHAT, "A fact", listOf("What is 2 + 2?"), guidance = "Four.")
         withWire(api, listOf("text/event-stream" to responsesTextStream("answer", "Four."))) { client, calls ->
             val answers = mutableListOf<EvalAnswer>()
-            EvalGenerator(client, variant(api), json).generate(scenario, answers::add)
+            EvalGenerator(client, variant(api).copy(settings = mapOf("chat-temperature" to "0.7")), json)
+                .generate(scenario, answers::add)
 
             val body = calls.single().second
+            assertEquals(0.7, body.path("temperature").asDouble())
             assertEquals(listOf("searchNotes"), body.path("tools").toList().map { it.path("name").asString() })
             assertEquals(ChatPrompts.CHAT_SYSTEM_PROMPT, answers.single().prompt.first { it.role == "SYSTEM" }.text)
+        }
+    }
+
+    @Test
+    fun `Responses chat omits unset temperature even with a model default`() {
+        val api = EvalApi.RESPONSES
+        val scenario = EvalScenario("control", ScenarioKind.CHAT, "A fact", listOf("What is 2 + 2?"), guidance = "Four.")
+        withWire(api, listOf("text/event-stream" to responsesTextStream("answer", "Four.")),
+            overrides = mapOf("spring.ai.openai.responses.temperature" to 0.3),
+            useConfiguredTemperature = false,
+        ) { client, calls ->
+            EvalGenerator(client, variant(api), json).generate(scenario) {}
+            assertFalse(calls.single().second.has("temperature"))
         }
     }
 
@@ -220,6 +239,8 @@ class PromptEvalWireTest {
         api: EvalApi,
         replies: List<Pair<String, String>>,
         useNoteDefaults: Boolean = true,
+        overrides: Map<String, Any> = emptyMap(),
+        useConfiguredTemperature: Boolean = true,
         exercise: (EvalClients, LinkedBlockingQueue<Pair<String, JsonNode>>) -> T,
     ): T {
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
@@ -246,7 +267,7 @@ class PromptEvalWireTest {
             return EvalClients(api, "test-key", "gpt-5.6-luna", mapOf(
                 "spring.ai.openai.$prefix.base-url" to "http://127.0.0.1:${server.address.port}/v1",
                 "spring.ai.openai.$prefix.max-retries" to 0,
-            ), useNoteDefaults = useNoteDefaults).use { exercise(it, requests) }
+            ) + overrides, useNoteDefaults, useConfiguredTemperature).use { exercise(it, requests) }
         } finally {
             server.stop(0)
         }

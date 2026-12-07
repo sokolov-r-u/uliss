@@ -1,6 +1,7 @@
 package io.uliss.note_service.eval
 
 import io.uliss.note_service.eval.config.EvalApi
+import io.uliss.note_service.eval.dto.EvalAnswer
 import io.uliss.note_service.eval.dto.EvalGrade
 import io.uliss.note_service.eval.dto.EvalResult
 import io.uliss.note_service.eval.dto.EvalRun
@@ -67,6 +68,31 @@ class PromptEvalHistoryTest {
         assertTrue(report.contains("Paired results: 1/4"))
         assertTrue(report.contains("Partial comparison"))
         assertTrue(report.contains("| summary / faithfulness | — | — | — | 0 |"))
+    }
+
+    @Test
+    fun `HTML opens existing runs newest first and escapes descriptions and answers`() {
+        val history = EvalHistory(directory, JsonMapper.builder().addModule(KotlinModule.Builder().build()).build())
+        val old = run("first", "2026-12-03T08:00:00Z").copy(finished = true, expectedCases = 1)
+        val current = run("second", "2026-12-03T08:01:00Z").copy(description = "<new & improved>", scope = "chat")
+        history.start(old)
+        history.save(old.id, result("chat", 1, 2).copy(
+            answers = listOf(EvalAnswer(emptyList(), "<script>alert(1)</script>", elapsedMs = 10)),
+        ))
+        history.start(current)
+
+        history.rebuildHtml()
+
+        val index = Files.readString(directory.resolve("index.html"))
+        assertTrue(index.indexOf("second/report.html") in 0 until index.indexOf("first/report.html"))
+        assertTrue(index.contains("&lt;new &amp; improved&gt;"))
+        assertTrue(index.contains("100.0%"))
+        assertTrue(index.contains(">incomplete<"))
+        assertFalse(EvalReport.compatible(old, current))
+        val report = Files.readString(directory.resolve("first/report.html"))
+        assertFalse(report.contains("<script>"))
+        assertTrue(report.contains("&lt;script&gt;alert(1)&lt;/script&gt;"))
+        assertTrue(report.contains("evidence"))
     }
 
     private fun run(id: String, date: String) = EvalRun(

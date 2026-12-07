@@ -13,7 +13,7 @@ migrations, never edited by hand.
 
 Text generation uses the provider-neutral Spring AI `ChatClient` with OpenAI Responses
 (`/v1/responses`, `spring.ai.openai.chat.api=responses`). Model and SDK settings are under
-`spring.ai.openai.responses`; `OPENAI_CHAT_MODEL` overrides the default `gpt-5.6-luna`.
+`spring.ai.openai.responses`; `OPENAI_CHAT_MODEL` overrides the default `gpt-6-luna`.
 RAG uses Spring AI's `EmbeddingModel` with OpenAI `text-embedding-3-small` at 1536 dimensions;
 `OPENAI_EMBEDDING_MODEL` overrides it. The required credential is `OPENAI_API_KEY`.
 
@@ -43,7 +43,7 @@ no note service, Postgres, or Docker. Live evaluation is blocked in CI and kept 
 ```
 
 The default run compares the Chat Completions control with Responses, evaluating the initial chat and new-summary
-corpus twice per variant. The default run and `responses` mode use the ordinary chat prompt with notes search and
+corpus three times per variant. The default run and `responses` mode use the ordinary chat prompt with notes search and
 web search disabled. The Chat Completions contract is based on `40af25c`. The variants for a later prompt or
 settings change can use the same Responses endpoint on their respective base and candidate revisions. Run this
 command from each revision and use the explicit comparison shown below. Set `PROMPT_EVAL_DIR` to the same absolute
@@ -53,6 +53,30 @@ directory if the revisions are checked out in different directories.
 ./gradlew :note:promptEval --args='responses'
 ./gradlew :note:promptEvalHistory --args='compare BASE_RUN CANDIDATE_RUN'
 ./gradlew :note:promptEvalHistory --args='link-pr CANDIDATE_RUN https://github.com/sokolov-r-u/uliss/pull/NUMBER'
+```
+
+For a focused run on Responses, select `chat` (single-turn and dialogue) or `summary`:
+
+```bash
+./gradlew :note:promptEval --args='chat --description="Chat baseline"'
+./gradlew :note:promptEval --args='summary'
+```
+
+Chat replies in the application and eval use `note.assistant.temperature` from `application.yaml`. The shipped
+value is `1.0`. Change it in YAML and rerun the same command to experiment. A numeric value from 0 to 2 and
+chat reasoning effort `none` are required. Summary generation and the judge have separate settings.
+
+The default is three repetitions and up to two independent cases at once. In `chat`, `summary`, and `responses`
+modes, override these with `--repeats=N` and `--parallelism=N` when needed. Each dialogue stays sequential. The eval runner calls the provider
+directly and reuses the service's prompts and selected configuration. Keep its synthetic scenarios and
+provider-request tests aligned when the product's inputs, tools, or options change.
+
+Open `.local/prompt-eval/index.html` in a browser to browse the latest runs. The index shows the date, optional
+description, scope, overall candidate score, and completion status. Each run has its own HTML report with settings,
+answers and grading evidence, alongside Markdown, CSV, and JSON. Rebuild HTML for older saved runs offline:
+
+```bash
+./gradlew :note:promptEvalHistory --args='html'
 ```
 
 Use the run IDs printed by the task. The local index is `.local/prompt-eval/index.md`. Each run preserves a Markdown

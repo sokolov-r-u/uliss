@@ -1129,3 +1129,53 @@ one it replaces. Format: see the repository `AGENTS.md` ("Architecture decisions
 - **Consequences:** Prompt formatting makes transcript and reference boundaries explicit without changing the note
   output format or the diagnostic log configuration.
 - **Source:** Task `2026-12-04-chat-web-search.md`.
+
+## 2026-12-06 — Default the OpenAI text model to GPT-6 Luna
+
+- **Context:** The Responses migration preserved GPT-5.6 Luna as its comparison baseline. The December 6
+  GPT-6 Luna evaluation is the baseline for subsequent sampling experiments.
+- **Decision:** Default new deployments to `gpt-6-luna` in the note-service configuration and environment
+  template. Keep `OPENAI_CHAT_MODEL` as an explicit override and retain the current per-purpose reasoning settings.
+- **Consequences:** Deployments with an explicit model override must update that value to use the new default model.
+  The chat-temperature experiment is confined to the manual evaluation runner.
+- **Source:** Task `2026-12-06-prompt-eval-html-history.md`.
+
+## 2026-12-06 — Let chat replies follow the shape of the conversation
+
+- **Decision:** Allow a brief reaction, a concrete observation, or a specific open question when the user shares an
+  impression. Show the difference between repetitive replies and replies that develop new details using the same
+  example turns. Keep direct requests direct.
+- **Source:** Task `2026-12-06-chat-dialogue-prompt.md` and the saved manual temperature comparison.
+
+## 2026-12-07 — Ground reply variety in the previous turn
+
+- **Context:** Supersedes the conversational prompt experiment recorded on December 6. The review found that
+  expanding the guidance on questions could lead to asking one at the end of several consecutive turns.
+- **Decision:** Use the original chat prompt with one added rule. Consider the previous reply and avoid repeating
+  the same conversational move when the latest turn calls for something different.
+- **Source:** Task `2026-12-06-chat-dialogue-prompt.md`.
+
+## 2026-12-07 — Match the user's tone in chat
+
+- **Context:** The manual comparison of the previous prompt experiment highlighted unwanted poetic
+  interpretations of an ordinary observation.
+- **Decision:** Test the original chat prompt with guidance to follow the user's tone, use plain language for
+  ordinary conversation, and develop concrete distinctions when analysis helps. This candidate replaces the
+  previous experiment's instruction on consecutive conversational moves.
+- **Source:** Task `2026-12-06-chat-dialogue-prompt.md`.
+
+## 2026-12-07 — Let a brief response carry a conversational turn
+
+- **Context:** The tone-only experiment did not remove the repeated figurative interpretations of ordinary
+  observations.
+- **Decision:** Test the original chat prompt with a focused change. A brief response to a concrete detail or one
+  focused question can stand on its own. Add a new idea when it advances the conversation.
+- **Source:** Task `2026-12-06-chat-dialogue-prompt.md`.
+
+## 2026-12-07 — Share the chat temperature with evaluation
+
+- **Decision:** Set `note.assistant.temperature` to `1.0` in the application YAML. Apply the validated setting
+  per chat reply in both the service and the evaluation runner. The summary and judge keep their existing options.
+- **Consequences:** Change the YAML for temperature experiments. New evaluations use three repeats and two
+  concurrent cases by default. The report records the configured chat temperature alongside the model.
+- **Source:** Task `2026-12-07-chat-temperature-config.md`.

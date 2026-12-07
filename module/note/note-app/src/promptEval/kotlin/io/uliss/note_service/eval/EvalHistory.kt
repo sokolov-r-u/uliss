@@ -59,6 +59,16 @@ class EvalHistory(private val root: Path, private val json: JsonMapper) {
         write(root.resolve("index.md"), "# Prompt evaluation runs\n\n" + (listOf(header) + rows).joinToString("\n") + "\n")
     }
 
+    fun rebuildHtml() {
+        Files.createDirectories(root)
+        val rows = runs().map { run ->
+            val saved = results(run.id)
+            write(folder(run.id).resolve("report.html"), EvalHtml.report(run, saved))
+            EvalHtml.indexRow(run, saved)
+        }
+        write(root.resolve("index.html"), EvalHtml.index(rows))
+    }
+
     private fun runs(): List<EvalRun> {
         if (!root.exists()) return emptyList()
         return Files.list(root).use { paths ->

@@ -3,12 +3,14 @@ package io.uliss.note_service.eval
 import io.uliss.note_service.dto.internal.NoteBodyDraft
 import io.uliss.note_service.dto.internal.NoteDraft
 import io.uliss.note_service.eval.config.EvalApi
+import io.uliss.note_service.eval.config.EvalSelection
 import io.uliss.note_service.eval.dto.EvalCorpus
 import io.uliss.note_service.eval.dto.EvalResult
 import io.uliss.note_service.eval.dto.EvalRun
 import io.uliss.note_service.eval.dto.EvalScenario
 import io.uliss.note_service.eval.dto.EvalVariant
 import io.uliss.note_service.eval.util.fingerprint
+import io.uliss.note_service.service.AssistantProperties
 import io.uliss.note_service.util.ChatPrompts
 import java.net.URI
 import java.nio.file.Files
@@ -16,13 +18,13 @@ import java.nio.file.Path
 import java.time.Instant
 import java.util.UUID
 import org.springframework.ai.converter.BeanOutputConverter
+import org.springframework.boot.context.properties.bind.Binder
 import org.springframework.boot.env.YamlPropertySourceLoader
 import org.springframework.core.env.StandardEnvironment
 import org.springframework.core.io.ClassPathResource
 import tools.jackson.databind.json.JsonMapper
 import tools.jackson.module.kotlin.KotlinModule
 
-private const val REPEATS = 2
 private const val PRE_RESPONSES = "40af25cce5a2e806d1fb5af325800929590074cb"
 
 fun main(args: Array<String>) {
@@ -37,17 +39,21 @@ fun main(args: Array<String>) {
         emptyList<String>() -> evaluate(history, json, listOf(EvalApi.CHAT_COMPLETIONS, EvalApi.RESPONSES))
         listOf("responses") -> evaluate(history, json, listOf(EvalApi.RESPONSES))
         listOf("web-search") -> evaluate(history, json, listOf(EvalApi.RESPONSES), "web-search-scenarios.json")
-        else -> error("Usage: promptEval [responses|web-search]")
+        else -> evaluate(history, json, listOf(EvalApi.RESPONSES), selection = EvalSelection.parse(args.toList()))
     }
 }
 
 private fun manageHistory(args: Array<String>, history: EvalHistory) {
     when (args.firstOrNull()) {
+        "html" -> {
+            require(args.size == 1) { "Usage: promptEvalHistory html" }
+            history.rebuildHtml()
+        }
         "compare" -> {
             require(args.size == 3) { "Usage: compare BEFORE_RUN AFTER_RUN" }
             val before = history.run(args[1])
             val after = history.run(args[2])
-            require(EvalReport.compatible(before, after)) { "Corpus, rubric or judge differs" }
+            require(EvalReport.compatible(before, after)) { "Corpus, rubric, judge or scope differs" }
             println(EvalReport.comparison(
                 "${before.id}/${before.candidate}", history.results(before.id).filter { it.variant == before.candidate },
                 "${after.id}/${after.candidate}", history.results(after.id).filter { it.variant == after.candidate }, after,
@@ -67,7 +73,7 @@ private fun manageHistory(args: Array<String>, history: EvalHistory) {
             history.save(updated)
             publish(history, updated)
         }
-        else -> error("Usage: promptEvalHistory {compare BEFORE_RUN AFTER_RUN | link-pr RUN_ID PR_URL [VARIANT]}")
+        else -> error("Usage: promptEvalHistory {html | compare BEFORE_RUN AFTER_RUN | link-pr RUN_ID PR_URL [VARIANT]}")
     }
 }
 
@@ -76,24 +82,29 @@ private fun evaluate(
     json: JsonMapper,
     apis: List<EvalApi>,
     corpusResource: String = "scenarios.json",
+    selection: EvalSelection = EvalSelection(),
 ) {
     val fixtureWebSearch = corpusResource == "web-search-scenarios.json"
     check(listOf("CI", "GITHUB_ACTIONS").none { System.getenv(it).equals("true", ignoreCase = true) }) {
         "Live prompt evaluation is reserved for manual runs by the user."
     }
-    val key = System.getenv("OPENAI_API_KEY")?.takeIf(String::isNotBlank) ?: readLocalApiKey()
     val environment = StandardEnvironment()
     YamlPropertySourceLoader().load("note defaults", ClassPathResource(NOTE_DEFAULTS_RESOURCE))
         .forEach { environment.propertySources.addLast(it) }
+    val assistant = Binder.get(environment).bind("note.assistant", AssistantProperties::class.java).get()
+    val key = System.getenv("OPENAI_API_KEY")?.takeIf(String::isNotBlank) ?: readLocalApiKey()
     val model = environment.getRequiredProperty("spring.ai.openai.responses.model")
+    val judgeModel = System.getenv("PROMPT_EVAL_JUDGE_MODEL")?.takeIf(String::isNotBlank) ?: model
     val series = System.getenv("PROMPT_EVAL_SERIES") ?: when {
         fixtureWebSearch -> "web-search"
+        selection.scope != "full" -> "responses-${selection.scope}"
         apis.size == 1 -> "responses"
         else -> "api-baseline"
     }
     require(series.matches(Regex("[a-zA-Z0-9][a-zA-Z0-9-]+"))) { "Invalid evaluation series" }
     val corpusText = ClassPathResource(corpusResource).inputStream.bufferedReader().use { it.readText() }
     val corpus = json.readValue(corpusText, EvalCorpus::class.java)
+    val scenarios = corpus.scenarios.filter { selection.includes(it.kind) }
     val commit = git("rev-parse", "HEAD")
     val dirty = git("status", "--porcelain", "--", "module/note/note-app", "gradle/libs.versions.toml")
     val variants = apis.map { api ->
@@ -107,15 +118,16 @@ private fun evaluate(
         val budgetPrefix = "spring.ai.openai.responses"
         EvalVariant(
             api.setting, api, model,
-            environment.getRequiredProperty("note.assistant.reasoning-effort"),
-            environment.getRequiredProperty("note.assistant.verbosity"),
+            assistant.reasoningEffort,
+            assistant.verbosity,
             environment.getRequiredProperty("note.summary.reasoning-effort"),
             environment.getRequiredProperty("note.summary.verbosity"),
             commit, promptHash,
             controlReference = PRE_RESPONSES.takeIf { api == EvalApi.CHAT_COMPLETIONS },
             uncommittedSource = dirty.isNotBlank(),
             settings = mapOf(
-                "temperature" to environment.getProperty("$apiPrefix.temperature"),
+                "temperature" to environment.getProperty("$apiPrefix.temperature").takeIf { selection.scope == "full" },
+                "chat-temperature" to assistant.temperature.toString().takeIf { selection.scope != "summary" },
                 "top-p" to environment.getProperty("$apiPrefix.top-p"),
                 "max-tokens" to environment.getProperty("$apiPrefix.max-tokens"),
                 "max-completion-tokens" to environment.getProperty("$apiPrefix.max-completion-tokens"),
@@ -129,26 +141,37 @@ private fun evaluate(
     val now = Instant.now()
     val run = EvalRun(
         "${now.epochSecond}-${UUID.randomUUID()}", now.toString(), "${corpus.version}:${fingerprint(corpusText)}",
-        EvalJudge.fingerprint, model, series, variants, variants.last().id, variants.size * REPEATS * corpus.scenarios.size,
-        criteriaByScenario = corpus.scenarios.associate { it.id to EvalJudge.criteria(it.kind).keys },
+        EvalJudge.fingerprint, judgeModel, series, variants, variants.last().id, variants.size * selection.repeats * scenarios.size,
+        description = selection.description,
+        scope = if (fixtureWebSearch) "web-search" else selection.scope,
+        repeats = selection.repeats,
+        parallelism = selection.parallelism,
+        criteriaByScenario = scenarios.associate { it.id to EvalJudge.criteria(it.kind).keys },
     )
     history.start(run)
-    println("Prompt evaluation: ${run.id}, ${run.expectedCases} scenario repeats. Judge: $model")
+    println("Prompt evaluation: ${run.id}, ${run.expectedCases} scenario repeats. Judge: $judgeModel")
     try {
-        EvalClients(EvalApi.RESPONSES, key, model, useNoteDefaults = false).use { judgeClient ->
-            val judge = EvalJudge(judgeClient, model, json)
+        EvalClients(EvalApi.RESPONSES, key, judgeModel, useNoteDefaults = false).use { judgeClient ->
+            val judge = EvalJudge(judgeClient, judgeModel, json)
             val providers = mutableMapOf<EvalVariant, EvalClients>()
             try {
-                for (variant in variants) providers[variant] = EvalClients(variant.api, key, model)
-                for (scenario in corpus.scenarios) {
-                    for (repeat in 1..REPEATS) {
+                for (variant in variants) {
+                    providers[variant] = EvalClients(
+                        variant.api, key, model, useConfiguredTemperature = selection.scope == "full",
+                    )
+                }
+                val cases = scenarios.flatMap { scenario ->
+                    (1..selection.repeats).flatMap { repeat ->
                         val order = if (repeat % 2 == 0) variants.asReversed() else variants
-                        for (variant in order) {
-                            val generator = EvalGenerator(providers.getValue(variant), variant, json, fixtureWebSearch)
-                            record(history, run.id, scenario, repeat, variant, generator, judge)
+                        order.map { variant ->
+                            Runnable {
+                                val generator = EvalGenerator(providers.getValue(variant), variant, json, fixtureWebSearch)
+                                record(history, run.id, scenario, repeat, variant, generator, judge)
+                            }
                         }
                     }
                 }
+                runEvalCases(cases, selection.parallelism)
             } finally {
                 providers.values.forEach(EvalClients::close)
             }
@@ -206,6 +229,7 @@ private fun publish(history: EvalHistory, run: EvalRun) {
     history.report(run.id, "report.md", EvalReport.report(run, rows, previous, history, skipped))
     history.report(run.id, "scores.csv", EvalReport.csv(rows))
     history.updateIndex()
+    history.rebuildHtml()
 }
 
 private fun git(vararg args: String): String {
