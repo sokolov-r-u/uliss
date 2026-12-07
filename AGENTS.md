@@ -15,6 +15,9 @@
 - The default mode is described below. Switch to [manual mode](docs/WORKFLOW_MANUAL.md) only when the user says
   "ручной режим", and back on "обычный режим". See [Git workflow](docs/WORKFLOW_GIT.md) for the mode comparison,
   publishing confirmations and client enforcement during the transition.
+- The [agent-ready pilot](docs/WORKFLOW_GIT.md#agent-ready-pilot) applies only to the single issue explicitly
+  started by the maintainer under the pilot rules. For that issue, the explicit start takes precedence over manual
+  mode. The previous mode resumes when pilot work ends.
 
 ## Task lifecycle
 
@@ -28,7 +31,9 @@
    an epic: `docs/tasks/YYYY-MM-DD-<name>-epic.md` linking child tasks. Start with a simple working version, then add
    complexity in later tasks (separate PRs). Every task must end with something the user can test, normally through
    the UI; backend-only results are tested together with the user via requests.
-4. **Start.** Implement only after an explicit go-ahead ("го", "реализуй").
+4. **Start.** Implement only after an explicit go-ahead ("го", "реализуй"). For the agent-ready pilot, the explicit
+   start in the Git workflow counts as that go-ahead, including for the `discuss` skill, once material questions
+   are resolved. The label alone is insufficient.
 5. **Implement.** Follow the plan block by block with TDD and commit each block (see Commits). Do not stop between
    blocks. Stop and ask only when the plan or a contract must change, a failure is unrelated or repeats without
    progress, a contract would have to be weakened, or the scope grows materially.
@@ -64,14 +69,17 @@
   If the user already chose a task branch, keep its name.
 - Use the main checkout. In Codex, start the task in the local checkout. Use `git switch` for branch changes
   and stop if it would overwrite local edits. Keep unrelated work out of commits and tell the user which branch is active.
+  The agent-ready pilot uses an isolated checkout of its task branch.
 - Work on the current branch. One commit per logical block, containing its changes and any relevant tests.
   Run the checks applicable to that block before committing.
 - Stage explicit paths, never `git add -A`. Task files are gitignored and never committed.
 - Message: `<PREFIX>  - <short imperative summary>` in English, where the prefix is the task type: `DE` defect,
   `FE` feature, `TD` tech debt. Use the actual author information for any requested co-author trailer.
-- At the end of a task, ask for confirmation to push the task branch. After the push, obtain a separate confirmation
+- Outside the pilot, ask for confirmation to push the task branch. After the push, obtain a separate confirmation
   before opening a PR (`gh pr create`). Use the available approval mechanism or ask the user directly. Never push
   `main` or force-push.
+- For the agent-ready pilot, the explicit start supplies project approval for both publishing steps. Platform
+  permission prompts still apply.
 - Never amend, revert, reset, rebase, tag, merge a PR, or force anything without explicit per-request permission.
   `git pull` and `git merge` are allowed on a task branch (no `--rebase`); on `main` only with `--ff-only`.
 
@@ -86,6 +94,9 @@
 - Exception — `module/web` (its tests are slow): implement, run `typecheck`, then obtain permission to deploy for the
   user's UI check. Write and run the Vitest/Playwright tests after the user confirms the result in the UI
   (see `module/web/AGENTS.md`).
+  The agent-ready pilot replaces the pre-test UI confirmation and deployment sequence in `module/web/AGENTS.md`.
+  Run typecheck, complete the applicable web regression tests, and pass required CI before handing off the isolated
+  local PR revision for manual verification. The existing test layers still apply.
 - Required layers for changed behavior:
   - unit tests for domain and service logic, including error paths and edge cases;
   - integration tests (`integrationTest`, Testcontainers, real Postgres) for repositories and queries, transactions,
@@ -144,7 +155,11 @@ Written into the task file; the final message gives the user a short version:
 
 ## Hard operational limits
 
-These apply in every mode. Obtain explicit per-request permission before crossing any of them:
+The explicit agent-ready pilot start supplies per-issue permission to push the task branch and run the exact PR
+revision in isolated local Docker, including normal application startup and migrations against its isolated
+test database. All other operational limits and platform permission checks still apply.
+
+Obtain explicit per-request permission before crossing the following limits:
 
 - Do not run applications: no `bootRun`, service/jar launch, dev server, preview server, or full-stack startup.
 - Do not stop processes with `kill`, `pkill`, PID/port termination, or equivalents.
