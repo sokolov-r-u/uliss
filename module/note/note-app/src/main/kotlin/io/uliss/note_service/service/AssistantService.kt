@@ -295,6 +295,7 @@ class AssistantService(
                 OpenAiResponsesChatOptions.builder()
                     .reasoningEffort(properties.reasoningEffort)
                     .verbosity(properties.verbosity)
+                    .temperature(properties.temperature)
                     // Routes every turn of a chat to the same prompt cache; the prefix is the notes and the growing history.
                     .promptCacheKey(chatId.toString())
             )

@@ -8,23 +8,25 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import org.junit.jupiter.api.Test
 
 class PromptEvalSelectionTest {
     @Test
-    fun `chat and summary use disjoint scenarios and temperature belongs to chat`() {
-        val chat = EvalSelection.parse(listOf("chat", "--repeats=3", "--parallelism=2", "--temperature=0.7"))
+    fun `chat and summary use disjoint scenarios and temperature is configured in YAML`() {
+        val chat = EvalSelection.parse(listOf("chat", "--description=baseline"))
         val summary = EvalSelection.parse(listOf("summary"))
         assertEquals(listOf(ScenarioKind.SUMMARY), ScenarioKind.entries.filter(summary::includes))
         assertEquals(setOf(ScenarioKind.CHAT, ScenarioKind.DIALOGUE), ScenarioKind.entries.filter(chat::includes).toSet())
         assertEquals(3, chat.repeats)
         assertEquals(2, chat.parallelism)
-        assertEquals(0.7, chat.temperature)
-        assertNull(summary.temperature)
-        assertFailsWith<IllegalArgumentException> { EvalSelection.parse(listOf("summary", "--temperature=0.7")) }
-        assertFailsWith<IllegalArgumentException> { EvalSelection.parse(listOf("chat", "--temperature=NaN")) }
+        assertEquals("baseline", chat.description)
+        assertEquals(3, EvalSelection().repeats)
+        assertEquals(2, EvalSelection().parallelism)
+        val override = EvalSelection.parse(listOf("chat", "--repeats=1", "--parallelism=4"))
+        assertEquals(1, override.repeats)
+        assertEquals(4, override.parallelism)
+        assertFailsWith<IllegalArgumentException> { EvalSelection.parse(listOf("chat", "--temperature=0.7")) }
     }
 
     @Test

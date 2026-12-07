@@ -1171,3 +1171,11 @@ one it replaces. Format: see the repository `AGENTS.md` ("Architecture decisions
 - **Decision:** Test the original chat prompt with a focused change. A brief response to a concrete detail or one
   focused question can stand on its own. Add a new idea when it advances the conversation.
 - **Source:** Task `2026-12-06-chat-dialogue-prompt.md`.
+
+## 2026-12-07 — Share the chat temperature with evaluation
+
+- **Decision:** Set `note.assistant.temperature` to `1.0` in the application YAML. Apply the validated setting
+  per chat reply in both the service and the evaluation runner. The summary and judge keep their existing options.
+- **Consequences:** Change the YAML for temperature experiments. New evaluations use three repeats and two
+  concurrent cases by default. The report records the configured chat temperature alongside the model.
+- **Source:** Task `2026-12-07-chat-temperature-config.md`.

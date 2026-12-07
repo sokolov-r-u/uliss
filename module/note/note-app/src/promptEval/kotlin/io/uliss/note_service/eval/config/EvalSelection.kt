@@ -4,10 +4,9 @@ import io.uliss.note_service.eval.dto.ScenarioKind
 
 data class EvalSelection(
     val scope: String = "full",
-    val repeats: Int = 2,
-    val parallelism: Int = 1,
+    val repeats: Int = defaultRepeats,
+    val parallelism: Int = defaultParallelism,
     val description: String? = null,
-    val temperature: Double? = null,
 ) {
     fun includes(kind: ScenarioKind): Boolean = when (scope) {
         "chat" -> kind != ScenarioKind.SUMMARY
@@ -16,31 +15,27 @@ data class EvalSelection(
     }
 
     companion object {
+        private const val defaultRepeats = 3
+        private const val defaultParallelism = 2
+
         fun parse(args: List<String>): EvalSelection {
             val scope = args.firstOrNull()
             require(scope in setOf("chat", "summary", "responses")) {
-                "Usage: promptEval [responses|web-search|chat|summary] [--repeats=N] [--parallelism=N] [--description=TEXT] [--temperature=N]"
+                "Usage: promptEval [responses|web-search|chat|summary] [--repeats=N] [--parallelism=N] [--description=TEXT]"
             }
             val options = mutableMapOf<String, String>()
             for (arg in args.drop(1)) {
                 val name = arg.substringBefore('=')
-                require(name in setOf("--repeats", "--parallelism", "--description", "--temperature") && '=' in arg) {
+                require(name in setOf("--repeats", "--parallelism", "--description") && '=' in arg) {
                     "Invalid evaluation option: $name"
                 }
                 require(options.put(name, arg.substringAfter('=')) == null) { "Duplicate evaluation option: $name" }
             }
-            val temperature = options["--temperature"]?.takeUnless { it == "unset" }?.let {
-                require(scope == "chat") { "Temperature is available only in chat mode" }
-                requireNotNull(it.toDoubleOrNull()?.takeIf { value -> value in 0.0..2.0 }) {
-                    "Temperature must be a number from 0 to 2"
-                }
-            }
             return EvalSelection(
                 scope = if (scope == "responses") "full" else requireNotNull(scope),
-                repeats = positiveOption(options, "--repeats", 2),
-                parallelism = positiveOption(options, "--parallelism", 1),
+                repeats = positiveOption(options, "--repeats", defaultRepeats),
+                parallelism = positiveOption(options, "--parallelism", defaultParallelism),
                 description = options["--description"]?.trim()?.takeIf(String::isNotEmpty),
-                temperature = temperature,
             )
         }
 

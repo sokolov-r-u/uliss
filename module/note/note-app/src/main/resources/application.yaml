@@ -74,6 +74,7 @@ note:
     # a changed note is reindexed this long after its last change
     reindex-delay: 1h
   assistant:
+    temperature: 1.0
     reasoning-effort: none
     verbosity: low
     # A summarized chat sends its notes, then these last messages through the boundary, then the rest.

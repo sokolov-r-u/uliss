@@ -93,7 +93,7 @@ class AssistantServiceToolCallingTest {
     private fun assistantService(model: ChatModel) = AssistantService(
         ChatClient.builder(model).build(),
         chatTurnService,
-        AssistantProperties(reasoningEffort = "low", verbosity = "low"),
+        AssistantProperties(temperature = 1.0),
         NotesSearchProperties(topK = 3, minSimilarity = 0.6, maxCallsPerTurn = 3),
         webSearch,
         featureFlags,

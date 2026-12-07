@@ -43,7 +43,7 @@ no note service, Postgres, or Docker. Live evaluation is blocked in CI and kept 
 ```
 
 The default run compares the Chat Completions control with Responses, evaluating the initial chat and new-summary
-corpus twice per variant. The default run and `responses` mode use the ordinary chat prompt with notes search and
+corpus three times per variant. The default run and `responses` mode use the ordinary chat prompt with notes search and
 web search disabled. The Chat Completions contract is based on `40af25c`. The variants for a later prompt or
 settings change can use the same Responses endpoint on their respective base and candidate revisions. Run this
 command from each revision and use the explicit comparison shown below. Set `PROMPT_EVAL_DIR` to the same absolute
@@ -55,17 +55,21 @@ directory if the revisions are checked out in different directories.
 ./gradlew :note:promptEvalHistory --args='link-pr CANDIDATE_RUN https://github.com/sokolov-r-u/uliss/pull/NUMBER'
 ```
 
-For a focused run on Responses, select `chat` (single-turn and dialogue) or `summary`. For example,
-use separate runs with the same judge and settings to try a chat temperature:
+For a focused run on Responses, select `chat` (single-turn and dialogue) or `summary`:
 
 ```bash
-OPENAI_CHAT_MODEL=gpt-6-luna PROMPT_EVAL_JUDGE_MODEL=gpt-6-luna ./gradlew :note:promptEval --args='chat --repeats=3 --parallelism=2 --description="Luna 6 · default temperature"'
-OPENAI_CHAT_MODEL=gpt-6-luna PROMPT_EVAL_JUDGE_MODEL=gpt-6-luna ./gradlew :note:promptEval --args='chat --repeats=3 --parallelism=2 --temperature=0.7 --description="Luna 6 · temperature 0.7"'
+./gradlew :note:promptEval --args='chat --description="Chat baseline"'
 ./gradlew :note:promptEval --args='summary'
 ```
 
-The optional chat temperature requires reasoning effort `none`. Omitting it in chat mode leaves temperature unset.
-The default is two repetitions, one case at a time. Parallelism applies to independent cases. Each dialogue stays sequential.
+Chat replies in the application and eval use `note.assistant.temperature` from `application.yaml`. The shipped
+value is `1.0`. Change it in YAML and rerun the same command to experiment. A numeric value from 0 to 2 and
+chat reasoning effort `none` are required. Summary generation and the judge have separate settings.
+
+The default is three repetitions and up to two independent cases at once. In `chat`, `summary`, and `responses`
+modes, override these with `--repeats=N` and `--parallelism=N` when needed. Each dialogue stays sequential. The eval runner calls the provider
+directly and reuses the service's prompts and selected configuration. Keep its synthetic scenarios and
+provider-request tests aligned when the product's inputs, tools, or options change.
 
 Open `.local/prompt-eval/index.html` in a browser to browse the latest runs. The index shows the date, optional
 description, scope, overall candidate score, and completion status. Each run has its own HTML report with settings,

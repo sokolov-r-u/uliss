@@ -76,7 +76,7 @@ class AssistantServiceTest {
     private val assistantService = AssistantService(
         chatClient,
         chatTurnService,
-        AssistantProperties(reasoningEffort = "low", verbosity = "low"),
+        AssistantProperties(temperature = 0.7),
         NotesSearchProperties(),
         Mockito.mock(OpenAiWebSearch::class.java),
         Mockito.mock(dev.openfeature.sdk.Client::class.java),
@@ -211,8 +211,9 @@ class AssistantServiceTest {
         val options = (Mockito.mockingDetails(requestSpec).invocations
             .single { it.method.name == "options" }
             .arguments[0] as OpenAiResponsesChatOptions.Builder).build()
-        assertEquals("low", options.reasoningEffort)
+        assertEquals("none", options.reasoningEffort)
         assertEquals("low", options.verbosity)
+        assertEquals(0.7, options.temperature)
         assertEquals(chatId.toString(), options.promptCacheKey)
     }
 

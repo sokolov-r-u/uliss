@@ -10,6 +10,7 @@ import io.uliss.note_service.eval.dto.EvalRun
 import io.uliss.note_service.eval.dto.EvalScenario
 import io.uliss.note_service.eval.dto.EvalVariant
 import io.uliss.note_service.eval.util.fingerprint
+import io.uliss.note_service.service.AssistantProperties
 import io.uliss.note_service.util.ChatPrompts
 import java.net.URI
 import java.nio.file.Files
@@ -17,6 +18,7 @@ import java.nio.file.Path
 import java.time.Instant
 import java.util.UUID
 import org.springframework.ai.converter.BeanOutputConverter
+import org.springframework.boot.context.properties.bind.Binder
 import org.springframework.boot.env.YamlPropertySourceLoader
 import org.springframework.core.env.StandardEnvironment
 import org.springframework.core.io.ClassPathResource
@@ -86,10 +88,11 @@ private fun evaluate(
     check(listOf("CI", "GITHUB_ACTIONS").none { System.getenv(it).equals("true", ignoreCase = true) }) {
         "Live prompt evaluation is reserved for manual runs by the user."
     }
-    val key = System.getenv("OPENAI_API_KEY")?.takeIf(String::isNotBlank) ?: readLocalApiKey()
     val environment = StandardEnvironment()
     YamlPropertySourceLoader().load("note defaults", ClassPathResource(NOTE_DEFAULTS_RESOURCE))
         .forEach { environment.propertySources.addLast(it) }
+    val assistant = Binder.get(environment).bind("note.assistant", AssistantProperties::class.java).get()
+    val key = System.getenv("OPENAI_API_KEY")?.takeIf(String::isNotBlank) ?: readLocalApiKey()
     val model = environment.getRequiredProperty("spring.ai.openai.responses.model")
     val judgeModel = System.getenv("PROMPT_EVAL_JUDGE_MODEL")?.takeIf(String::isNotBlank) ?: model
     val series = System.getenv("PROMPT_EVAL_SERIES") ?: when {
@@ -115,8 +118,8 @@ private fun evaluate(
         val budgetPrefix = "spring.ai.openai.responses"
         EvalVariant(
             api.setting, api, model,
-            environment.getRequiredProperty("note.assistant.reasoning-effort"),
-            environment.getRequiredProperty("note.assistant.verbosity"),
+            assistant.reasoningEffort,
+            assistant.verbosity,
             environment.getRequiredProperty("note.summary.reasoning-effort"),
             environment.getRequiredProperty("note.summary.verbosity"),
             commit, promptHash,
@@ -124,7 +127,7 @@ private fun evaluate(
             uncommittedSource = dirty.isNotBlank(),
             settings = mapOf(
                 "temperature" to environment.getProperty("$apiPrefix.temperature").takeIf { selection.scope == "full" },
-                "chat-temperature" to selection.temperature?.toString(),
+                "chat-temperature" to assistant.temperature.toString().takeIf { selection.scope != "summary" },
                 "top-p" to environment.getProperty("$apiPrefix.top-p"),
                 "max-tokens" to environment.getProperty("$apiPrefix.max-tokens"),
                 "max-completion-tokens" to environment.getProperty("$apiPrefix.max-completion-tokens"),
@@ -134,9 +137,6 @@ private fun evaluate(
                 "web-search" to if (fixtureWebSearch) "fixture" else "disabled",
             ),
         )
-    }
-    require(selection.temperature == null || variants.all { it.chatEffort == "none" }) {
-        "Chat temperature requires reasoning effort none"
     }
     val now = Instant.now()
     val run = EvalRun(

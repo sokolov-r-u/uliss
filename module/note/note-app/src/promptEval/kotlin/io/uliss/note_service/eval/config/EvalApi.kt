@@ -14,6 +14,7 @@ enum class EvalApi(val setting: String) {
         when (this) {
             CHAT_COMPLETIONS -> OpenAiChatOptions.builder().model(model)
                 .reasoningEffort(effort).verbosity(verbosity).promptCacheKey(cacheKey)
+                .apply { temperature?.let { temperature(it) } }
             RESPONSES -> OpenAiResponsesChatOptions.builder().model(model)
                 .reasoningEffort(effort).verbosity(verbosity).promptCacheKey(cacheKey)
                 .apply { temperature?.let { temperature(it) } }

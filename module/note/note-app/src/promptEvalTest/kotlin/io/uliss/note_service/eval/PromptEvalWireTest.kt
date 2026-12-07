@@ -78,12 +78,14 @@ class PromptEvalWireTest {
         )
         withWire(EvalApi.CHAT_COMPLETIONS, listOf("text/event-stream" to first, "text/event-stream" to second)) { client, calls ->
             val answers = mutableListOf<EvalAnswer>()
-            EvalGenerator(client, variant(EvalApi.CHAT_COMPLETIONS), json).generate(scenario, answers::add)
+            EvalGenerator(client, variant(EvalApi.CHAT_COMPLETIONS).copy(settings = mapOf("chat-temperature" to "0.7")), json)
+                .generate(scenario, answers::add)
             assertEquals("You liked the pauses.", answers.single().text)
             assertEquals(listOf("books"), answers.single().toolQueries)
             assertTrue(answers.single().toolResults.single().contains("Liked the pauses"))
             val body = calls.first().second
             assertEquals("none", body.path("reasoning_effort").asString())
+            assertEquals(0.7, body.path("temperature").asDouble())
             assertEquals("low", body.path("verbosity").asString())
             assertEquals(true, body.path("stream").asBoolean())
             assertTrue(body.path("messages").toString().contains(ChatPrompts.CHAT_SYSTEM_PROMPT.take(60)))
