@@ -1146,3 +1146,11 @@ one it replaces. Format: see the repository `AGENTS.md` ("Architecture decisions
   impression. Show the difference between repetitive replies and replies that develop new details using the same
   example turns. Keep direct requests direct.
 - **Source:** Task `2026-12-06-chat-dialogue-prompt.md` and the saved manual temperature comparison.
+
+## 2026-12-07 — Ground reply variety in the previous turn
+
+- **Context:** Supersedes the conversational prompt experiment recorded on December 6. The review found that
+  expanding the guidance on questions could lead to asking one at the end of several consecutive turns.
+- **Decision:** Use the original chat prompt with one added rule. Consider the previous reply and avoid repeating
+  the same conversational move when the latest turn calls for something different.
+- **Source:** Task `2026-12-06-chat-dialogue-prompt.md`.
