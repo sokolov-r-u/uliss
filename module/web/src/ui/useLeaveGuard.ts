@@ -4,6 +4,8 @@ import {type Blocker, useBlocker} from 'react-router-dom'
 export interface LeaveGuard {
     /** `blocked` while a navigation waits for the user: `proceed()` leaves, `reset()` stays. */
     blocker: Blocker
+    /** Whether the blocked navigation creates a new history entry. */
+    isPush: boolean
     /** Lets every later navigation through, e.g. the one that follows a successful save. */
     release: () => void
 }
@@ -14,8 +16,13 @@ export interface LeaveGuard {
  */
 export function useLeaveGuard(active: boolean): LeaveGuard {
     const released = useRef(false)
-    const blocker = useBlocker(({currentLocation, nextLocation}) =>
-        active && !released.current && currentLocation.pathname !== nextLocation.pathname)
+    const pushedLocationKey = useRef<string | null>(null)
+    const blocker = useBlocker(({currentLocation, nextLocation, historyAction}) => {
+        if (!active || released.current || currentLocation.pathname === nextLocation.pathname) return false
+        pushedLocationKey.current = historyAction === 'PUSH' ? nextLocation.key : null
+        return true
+    })
+    const isPush = blocker.state === 'blocked' && blocker.location.key === pushedLocationKey.current
 
     useEffect(() => {
         if (!active) return
@@ -34,5 +41,5 @@ export function useLeaveGuard(active: boolean): LeaveGuard {
     const release = useCallback(() => {
         released.current = true
     }, [])
-    return {blocker, release}
+    return {blocker, isPush, release}
 }

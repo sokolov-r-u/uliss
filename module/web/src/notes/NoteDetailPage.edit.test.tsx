@@ -245,6 +245,21 @@ describe('NoteDetailPage editing', () => {
         expect(mockedUpdate).not.toHaveBeenCalled()
     })
 
+    it('uses the regular warning when Back returns to a note previously opened from the sidebar', async () => {
+        const {router} = await startEditing()
+        await act(() => router.navigate('/notes/note-2', {state: {fromSidebarNote: true}}))
+        await act(() => router.navigate('/notes/note-1'))
+        await userEvent.click(await screen.findByRole('button', {name: 'Edit note'}))
+        await userEvent.type(screen.getByRole('textbox', {name: 'Title'}), '!')
+
+        await act(() => router.navigate(-1))
+
+        const dialog = screen.getByRole('dialog', {name: 'Discard your edits?'})
+        expect(within(dialog).getByRole('button', {name: 'Discard'})).toBeInTheDocument()
+        await userEvent.click(within(dialog).getByRole('button', {name: 'Keep editing'}))
+        expect(screen.getByRole('textbox', {name: 'Title'})).toHaveValue('Idea!')
+    })
+
     it('leaves at once without unsaved edits', async () => {
         const {router} = await startEditing()
 

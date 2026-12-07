@@ -82,6 +82,11 @@ export function SideNav({open, collapsed, onClose, onToggleCollapsed}: {
         navigate(to)
     }
 
+    const openNote = (noteId: string) => {
+        onClose()
+        navigate(`/notes/${noteId}`, {state: {fromSidebarNote: true}})
+    }
+
     const empty = chats.length === 0 && notes.length === 0 && pinnedChats.length === 0 && pinnedNotes.length === 0
     const noteViews = toNoteViewModels(notes, locale, noteChangedAt)
     // pinned rows come first, under their own label, and never again in the recency groups
@@ -209,7 +214,7 @@ export function SideNav({open, collapsed, onClose, onToggleCollapsed}: {
                                                              }
                                                          }}>
                                                 {(openMenu) => <ListRow title={view.title} icon={view.icon ?? null}
-                                                                        onClick={go(`/notes/${note.id}`)}
+                                                                        onClick={() => openNote(note.id)}
                                                                         onMenu={openMenu}
                                                                         menuLabel={common.actionsFor(noteTitleText(view.title, view.icon))}/>}
                                             </ItemActions>
