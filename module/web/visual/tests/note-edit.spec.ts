@@ -72,3 +72,42 @@ test('on a phone the command field and Save stay on screen under a long note', a
     await expect(page.getByRole('textbox', {name: 'Message'})).toBeInViewport()
     await expect(page.getByRole('button', {name: 'Save'})).toBeInViewport()
 })
+
+test('switching sidebar notes asks only while an edit is unsaved', async ({page}) => {
+    await openRoute(page, '/notes/n2')
+    await page.getByRole('tab', {name: 'Notes'}).click()
+    const sidebar = page.getByRole('tabpanel', {name: 'Recent notes'})
+    const first = 'A grammar for mornings'
+    const second = 'Why I resisted it'
+    const openFirst = sidebar.getByRole('button', {name: first, exact: true})
+    const openSecond = sidebar.getByRole('button', {name: second, exact: true})
+    const edit = page.getByRole('button', {name: 'Edit note'})
+    const title = page.getByRole('textbox', {name: 'Title'})
+    const dialog = page.getByRole('dialog', {name: 'Discard your edits?'})
+
+    await edit.click()
+    await title.fill('Unsaved title')
+    await openSecond.click()
+    await dialog.getByRole('button', {name: 'Stay', exact: true}).click()
+    await expect(title).toHaveValue('Unsaved title')
+
+    await openSecond.click()
+    await dialog.getByRole('button', {name: 'Leave without saving'}).click()
+    await expect(page.getByRole('heading', {name: second})).toBeVisible()
+    await openFirst.click()
+    await expect(page.getByRole('heading', {name: first})).toBeVisible()
+
+    await edit.click()
+    await openSecond.click()
+    await expect(page.getByRole('heading', {name: second})).toBeVisible()
+    await expect(dialog).toHaveCount(0)
+
+    await openFirst.click()
+    await edit.click()
+    await title.fill('Saved title')
+    await page.getByRole('button', {name: 'Save', exact: true}).click()
+    await expect(page.getByRole('heading', {name: 'Saved title'})).toBeVisible()
+    await openSecond.click()
+    await expect(page.getByRole('heading', {name: second})).toBeVisible()
+    await expect(dialog).toHaveCount(0)
+})

@@ -104,9 +104,11 @@ export function NoteEditForm({note, onSaved, onClose}: NoteEditFormProps) {
     // Leaving the screen stops the model; the server cancels the provider call with the connection.
     useEffect(() => () => rewriteRef.current?.abort(), [])
 
-    const {blocker, release} = useLeaveGuard(dirty)
+    const {blocker, isPush, release} = useLeaveGuard(dirty)
     // a save in flight decides where the form goes: leaving now would drop a note the server still creates
     const leaving = blocker.state === 'blocked' && !saving
+    const switchingSidebarNote = note !== null && leaving && isPush &&
+        (blocker.location.state as {fromSidebarNote?: boolean} | null)?.fromSidebarNote === true
     useEffect(() => {
         if (saving && blocker.state === 'blocked') blocker.reset?.()
     }, [saving, blocker])
@@ -222,7 +224,8 @@ export function NoteEditForm({note, onSaved, onClose}: NoteEditFormProps) {
         {(confirmingDiscard || leaving) &&
             <Dialog title={note === null ? t.discardNewTitle : t.discardTitle}
                     body={note === null ? t.discardNewBody : t.discardBody}
-                    confirm={note === null ? t.discardNew : t.discard} cancel={t.keepEditing}
+                    confirm={switchingSidebarNote ? t.leaveWithoutSaving : note === null ? t.discardNew : t.discard}
+                    cancel={switchingSidebarNote ? t.stay : t.keepEditing}
                     onConfirm={() => {
                         setConfirmingDiscard(false)
                         if (leaving) {
