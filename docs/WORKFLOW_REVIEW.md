@@ -10,10 +10,10 @@ implementing conversation. The main session verifies findings and makes any fixe
 
 Use independent read-only subagents in Codex. In Claude Code, use the profiles and review commands in
 [Claude Code compatibility](../CLAUDE.md). The same review steps apply in
-[both working modes](WORKFLOW_GIT.md#working-modes). In manual mode, give reviewers the base commit and the full
+[working modes](WORKFLOW_GIT.md#working-modes). In manual mode, give reviewers the base commit and the full
 uncommitted diff in scope whenever the user has not yet committed the changes.
 
-## Builder check before «го»
+## Builder check
 
 Read the brief, the root and relevant module `AGENTS.md` files, the module decision logs, and any implementation
 needed to resolve questions the plan leaves open.

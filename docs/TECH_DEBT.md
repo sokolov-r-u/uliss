@@ -10,8 +10,8 @@ are documented. Claude Code retains its project permissions and hooks. Equivalen
 
 In the tooling follow-up, verify which Codex mechanisms cover each supported shell, file-edit and remote Git
 operation. Add and test the missing protections for branch and history operations, explicit staging and commit
-format, separate push and PR confirmation, process and database commands, environment-file access, source/test
-content rules and JVM test-first evidence. Use the existing [Claude hook cases](../.claude/hooks/test/cases/)
+format, publishing approvals for the [selected workflow](WORKFLOW_GIT.md#working-modes), process and database
+commands, environment-file access, source/test content rules and JVM test-first evidence. Use the existing [Claude hook cases](../.claude/hooks/test/cases/)
 for comparison. Document any rules that still depend on the session or reviewer, including working-mode
 checkpoints and independent review completion.
 
@@ -318,25 +318,13 @@ native `maxLength` with a code-point guard) when emoji-heavy titles matter.
 
 ## Limited web search in chat (`note-service`)
 
-**Status:** deferred, waiting on Spring AI. The chat model states unverified specifics as fact (e.g. invented details of
-how an album sounds); a limited web search for checkable facts (releases, books, authorship) would let it verify
-instead.
+**Status:** implemented in [#126](https://github.com/sokolov-r-u/uliss/pull/126) and
+[#127](https://github.com/sokolov-r-u/uliss/pull/127). The tool uses a separate OpenAI Responses model with hosted
+search, limited to one external search per generation attempt. A turn is eligible when its owner has
+`chat-web-search` enabled or the user opts in for that message. The saved per-message choice survives retries.
+See the [service contract](../module/note/note-app/README.md#public-web-search-in-chat-replies).
 
-Spring AI 2.0's `OpenAiChatModel` uses Chat Completions, which has no built-in web search; OpenAI's built-in
-`web_search`
-tool (~$10 per 1,000 calls, no extra key) exists only in the Responses API. Options:
-
-- **Preferred once available:** Spring AI support for the OpenAI Responses API or a built-in web search option (as
-  `AnthropicWebSearchTool` already exists for Anthropic). Check on each Spring AI upgrade.
-- **Fallback:** a provider-neutral `@Tool` backed by Tavily or Brave Search (~$0.005–0.008 per search, about 1,000
-  free searches a month); needs a separate API key.
-- **Rejected for now:** calling the Responses API directly through the OpenAI SDK, which would bypass `ChatClient`
-  and the per-call options, prompt caching, and usage logging built on it.
-
-Whichever path: search only for checkable facts the model is unsure of, not while the user thinks aloud; at most 1–2
-searches per turn; pass only the top few short snippets; treat results as untrusted data, like related notes.
-Estimated cost is about $0.01 per search including extra `gpt-5.6-luna` tokens; results are not persisted in chat
-history, so they do not raise the cost of later turns.
+**Open:** evaluate answer quality, citation accuracy, latency and cost before expanding flag-based rollout.
 
 ## Squash Flyway migrations before the first production release (`auth`, `user`, `note`)
 
@@ -643,13 +631,16 @@ independent improvement to chat continuity.
 
 ## Guard unsaved note edits against in-app navigation (`web`)
 
-**Status:** not implemented. Note edit mode warns on tab close (`beforeunload`) and asks before Cancel, but leaving
-through an in-app link (side navigation, another note) drops unsaved edits silently.
+**Status:** implemented for dirty note forms on navigation to a different pathname
+([#107](https://github.com/sokolov-r-u/uliss/pull/107)). The data router's
+[`useLeaveGuard`](../module/web/src/ui/useLeaveGuard.ts) blocks in-app navigation, including browser history, and
+registers a native unload warning. Cancel has its own discard confirmation. Clean or saved forms can leave.
+[#132](https://github.com/sokolov-r-u/uliss/pull/132) refined the warning when switching notes through the sidebar.
+The [unit](../module/web/src/notes/NoteDetailPage.edit.test.tsx) and
+[visual](../module/web/visual/tests/note-edit.spec.ts) tests cover sidebar switching, browser Back, Cancel and
+unload handling across their respective layers.
 
-react-router's `useBlocker` works only under a data router, and the SPA uses `BrowserRouter`. Moving to
-`createBrowserRouter` (route objects, loaders unused) and blocking navigation while `NoteEditForm` is dirty closes the
-gap; the same guard would serve the later AI-assisted edit. Recorded from `docs/tasks/2026-10-17-note-manual-edit.md`.
-
+**Open:** same-path query and hash changes bypass the guard. Verify preservation on these transitions, browser Forward, and exits outside the router (such as sign-out) before claiming coverage across every navigation path.
 
 ## A login after opening an auth-server page still lands on its 404 (`auth`)
 
