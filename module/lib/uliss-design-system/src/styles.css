@@ -5,3 +5,4 @@
 @import './tokens/motion.css';
 @import './tokens/sky.css';
 @import './tokens/textures.css';
+@import './react/components/chat/ChatDock.css';

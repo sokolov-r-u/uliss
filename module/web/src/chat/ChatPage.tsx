@@ -1027,6 +1027,7 @@ export function ChatPage({newChat = false}: { newChat?: boolean }) {
             /* keyed by chat: switching chats drops a recording instead of sending it into the next chat */
             : <ChatComposer
                 key={chatId ?? 'new'}
+                stacked
                 value={draft}
                 onChange={setDraft}
                 onSubmit={(text) => void onSend(text)}

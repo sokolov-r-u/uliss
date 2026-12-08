@@ -19,6 +19,7 @@ export function ChatComposer({
                                  onStop,
                                  action,
                                  inlineAction,
+                                 stacked,
                                  placeholder,
                              }: {
     value: string
@@ -30,6 +31,7 @@ export function ChatComposer({
     onStop?: () => void
     action?: ReactNode
     inlineAction?: ReactNode
+    stacked?: boolean
     placeholder?: string
 }) {
     const valueRef = useRef(value)
@@ -48,6 +50,7 @@ export function ChatComposer({
             </p>}
             <ChatDock
                 className="chat-composer"
+                stacked={stacked}
                 value={value}
                 onChange={(event) => onChange(event.target.value)}
                 disabled={disabled}

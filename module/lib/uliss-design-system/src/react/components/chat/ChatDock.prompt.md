@@ -31,3 +31,7 @@ The composer at the foot of a chat.
   `transcribing` locks the field and the tiles while the mic glyph pulses (`aria-busy`). `failed` adds a `retry`
   tile in `--accent-2` before the mic; the mic still starts a fresh recording. Error wording lives outside the dock.
   `voiceDisabled` still means voice is unavailable, never a simulated recording.
+- Set `stacked` for a full-width field above the controls. The optional action is at the start of the bottom row,
+  with voice and Send at the end. Below 768px an empty unfocused field takes one line. The focused or non-empty
+  field starts at two lines, as it does on desktop, and grows up to six lines where the viewport allows. Longer
+  drafts scroll inside the field. Keyboard focus uses a thin inset outline in `--cream-dim`.

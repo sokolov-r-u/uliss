@@ -1,0 +1,30 @@
+.u-chat-dock-field {
+    box-sizing: border-box;
+    width: 100%;
+    overflow-y: auto;
+    min-height: 54px;
+    max-height: 134px;
+    max-height: clamp(54px, 30dvh, 134px);
+}
+
+@media (width < 768px) {
+    .u-chat-dock-field[data-empty]:not(:focus) {
+        min-height: 34px;
+    }
+}
+
+.u-chat-dock-field:focus-visible {
+    outline: 1px solid var(--cream-dim);
+    outline-offset: -1px;
+}
+
+.u-chat-dock-controls,
+.u-chat-dock-voice-and-send {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.u-chat-dock-voice-and-send {
+    margin-inline-start: auto;
+}

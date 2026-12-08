@@ -16,7 +16,7 @@ export const WithWebSearch = () => {
     const [selected, setSelected] = useState(false)
     return (
         <Ground width={380} pad={0}>
-            <ChatDock value="" onChange={() => undefined} voiceDisabled inlineAction={
+            <ChatDock stacked value="" onChange={() => undefined} voiceDisabled inlineAction={
                 <IconButton title="Web search" s={34} aria-pressed={selected}
                             color={selected ? 'var(--accent-2)' : 'var(--cream-dim)'}
                             onClick={() => setSelected(!selected)}>
