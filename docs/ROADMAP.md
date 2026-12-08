@@ -37,8 +37,9 @@ through onboarding steps in the SPA after registration.
 ### AI chat — 2026-10-08
 
 Persistent chats in `note-service` with SSE streaming of replies, idempotent requests, backward pagination of the
-history, a title taken from the first message, Markdown rendering, and rename and delete. Chat turns run under a lease
-with fencing (2026-10-14).
+history, an AI-generated title based on the first message with a first-message fallback
+([#108](https://github.com/sokolov-r-u/uliss/pull/108)), Markdown rendering, and rename and delete. Chat turns run under
+a lease with fencing (2026-10-14).
 
 ### Notes from chats — 2026-10-09
 
@@ -54,7 +55,24 @@ panel of a note lists the chats it was written from, and the chat delete dialog 
 ### Manual notes — 2026-11-08
 
 A "+" on the Notes screen opens the note editor on an empty note; `POST /note/notes` creates it under an
-`Idempotency-Key`. Any way out of a note form with unsaved changes asks first. The Chats screen got the same "+".
+`Idempotency-Key`. The Chats screen got the same "+". Existing ready notes can be edited
+([#47](https://github.com/sokolov-r-u/uliss/pull/47)). Dirty forms guard navigation to a different pathname and warn on
+unload. See the [coverage and follow-up](TECH_DEBT.md#guard-unsaved-note-edits-against-in-app-navigation-web).
+
+### Chat and note follow-ups
+
+- Repeated Summarize updates the existing main summary note. The note-page "Summarize again" action is gated by
+  `note-resummarize` ([chat flow](../module/web/README.md#chat), [#95](https://github.com/sokolov-r-u/uliss/pull/95)).
+- Chat context uses ready summary notes with an overlap at the summary boundary and the messages after it. Long
+  unsummarized tails are limited and summarized in chunks
+  ([#116](https://github.com/sokolov-r-u/uliss/pull/116), [#118](https://github.com/sokolov-r-u/uliss/pull/118)).
+- The profile compiled from notes is used in chat and summaries. Nightly refresh, deletion-triggered and manual
+  rebuilds, and user-authored background and rules shipped in [#99](https://github.com/sokolov-r-u/uliss/pull/99),
+  [#100](https://github.com/sokolov-r-u/uliss/pull/100), and [#101](https://github.com/sokolov-r-u/uliss/pull/101).
+- Bounded public web search is available when the turn owner's `chat-web-search` flag is enabled or the user opts in
+  for that message. See [#126](https://github.com/sokolov-r-u/uliss/pull/126),
+  [#127](https://github.com/sokolov-r-u/uliss/pull/127), and the
+  [rollout and evaluation follow-up](TECH_DEBT.md#limited-web-search-in-chat-note-service).
 
 ## Before the MVP
 
@@ -65,28 +83,15 @@ A "+" on the Notes screen opens the note editor on an empty note; `POST /note/no
   results live only within one turn. Design first: a cap and eviction for the kept items, how they reach the prompt,
   and the summary boundary. Check the repeated-search rate in the `notes search call` logs first.
 
-- Update the chat's existing note on a repeated Summarize instead of creating a new one.
 - Edit a chat message: later messages are removed and the reply is generated again. Design first: edits before the
   summarized boundary, a reply still being generated, deleting versus marking messages, a plain "regenerate".
-- Edit notes.
 - Start a new chat from a note to expand on its topics; the note is the chat's starting context. Design first: how the
   note reaches the model and where notes produced by that chat are placed (for example, as child notes).
 - Account settings backed by `user-service`.
 
 ### 2. Chat quality
 
-- Limited web search for checkable facts.
-- AI-generated semantic chat titles.
 - Address the user by display name in chat and summary prompts.
-- User profile from notes: all of the user's notes are compiled into one document about the user (tastes, views,
-  recurring themes) that is attached to every chat request next to the system prompt, so the model knows the user
-  without searching. In progress as an epic (`docs/tasks/2026-11-02-user-profile-epic.md`): a nightly update with a
-  read-only page first; then rebuilds after deletions, a rebuild button and the profile in summaries; then "about
-  you" text and rules from the user.
-- Chat context through its summary: when the chat has a summary note, the model receives the system prompt, the
-  note's current text and every message after the summary boundary, always; without a note (or after it was deleted)
-  it receives the full history. A turn whose context exceeds 200,000 characters is not created, and the user is asked
-  to Summarize. The limit must stay well below the model window, since creating a summary sends the whole chat.
 
 ### 3. Constellations
 
