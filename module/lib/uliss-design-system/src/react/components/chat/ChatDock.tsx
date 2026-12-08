@@ -39,7 +39,9 @@ export interface ChatDockProps {
     onMic?: () => void
     /** Dictation; replaces `onMic`. Without it the mic is the plain tile governed by `voiceDisabled`. */
     voice?: ChatDockVoice
-    /** An optional control between the message field and the voice controls. */
+    /** Places the field above a row of controls. */
+    stacked?: boolean
+    /** An optional control to the left of the voice controls. */
     inlineAction?: ReactNode
     /** Centred above the field — reserved for ActionChip. */
     children?: ReactNode
@@ -60,6 +62,7 @@ export function ChatDock({
                              onStop,
                              onMic,
                              voice,
+                             stacked = false,
                              inlineAction,
                              children,
                              className,
@@ -78,11 +81,34 @@ export function ChatDock({
     useLayoutEffect(() => {
         const input = inputRef.current
         if (!input) return
+        if (stacked) {
+            const resize = () => {
+                const scrollTop = input.scrollTop
+                input.style.minHeight = '0'
+                input.style.height = '0'
+                input.style.overflowY = 'hidden'
+                input.style.height = `${input.scrollHeight}px`
+                input.style.minHeight = ''
+                input.style.overflowY = ''
+                input.scrollTop = scrollTop
+            }
+            resize()
+            if (typeof ResizeObserver === 'undefined') return
+            let width = input.offsetWidth
+            const observer = new ResizeObserver(() => {
+                if (width === input.offsetWidth) return
+                width = input.offsetWidth
+                resize()
+            })
+            observer.observe(input, {box: 'border-box'})
+            return () => observer.disconnect()
+        }
+
         input.style.height = '0px'
         const height = Math.max(TEXTAREA_MIN_HEIGHT, Math.min(input.scrollHeight, TEXTAREA_MAX_HEIGHT))
         input.style.height = `${height}px`
         input.style.overflowY = input.scrollHeight > TEXTAREA_MAX_HEIGHT ? 'auto' : 'hidden'
-    }, [value, recording])
+    }, [value, recording, stacked])
 
     const handleKeyDown: KeyboardEventHandler<HTMLTextAreaElement> = (event) => {
         if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return
@@ -92,15 +118,54 @@ export function ChatDock({
         }
     }
 
+    const voiceAndSend = recording ? (
+        <>
+            <IconButton s={34} title={t.stopRecording} disabled={disabled} onClick={voice?.onStop} style={tile}>
+                <Icon name="stop" size={18}/>
+            </IconButton>
+            <IconButton s={34} title={t.sendRecording} disabled={disabled || generationActive} onClick={voice?.onSend} style={tile}>
+                <Icon name="arrowUp" size={18}/>
+            </IconButton>
+        </>
+    ) : (
+        <>
+            {voiceState === 'failed' && (
+                <IconButton s={34} title={t.retryTranscription} disabled={disabled || generationActive}
+                            onClick={voice?.onRetry} style={tile} color="var(--accent-2)">
+                    <Icon name="retry" size={18}/>
+                </IconButton>
+            )}
+            <IconButton s={34}
+                        title={transcribing ? t.transcribing : voiceDisabled ? t.voiceUnavailable : t.voiceInput}
+                        aria-busy={transcribing || undefined}
+                        disabled={micLocked} onClick={voice ? voice.onStart : onMic} style={tile}>
+                <span className={transcribing ? 'u-pending' : undefined} style={{display: 'flex'}}>
+                    <Icon name="mic" size={18}/>
+                </span>
+            </IconButton>
+            {generationActive ? (
+                <IconButton s={34} title={t.stopGeneration} type="button" onClick={onStop} style={tile}>
+                    <Icon name="stop" size={18}/>
+                </IconButton>
+            ) : (
+                <IconButton s={34} title={t.send} type="submit" disabled={fieldLocked || value.trim() === ''}
+                            style={tile}>
+                    <Icon name="arrowUp" size={18}/>
+                </IconButton>
+            )}
+        </>
+    )
+
     return (
         <form className={className} onSubmit={onSubmit} style={{padding: '10px 16px 18px', flex: '0 0 auto'}}>
             {children && <div style={{display: 'flex', justifyContent: 'center', marginBottom: 10}}>{children}</div>}
             <div style={{
                 display: 'flex',
-                alignItems: 'flex-end',
-                gap: 8,
+                alignItems: stacked ? 'stretch' : 'flex-end',
+                flexDirection: stacked ? 'column' : undefined,
+                gap: stacked ? 4 : 8,
                 minHeight: 46,
-                padding: '5px 6px 5px 16px',
+                padding: stacked ? '5px 6px' : '5px 6px 5px 16px',
                 background: 'var(--bg-panel)',
                 border: '1px solid var(--line-strong)'
             }}>
@@ -129,6 +194,8 @@ export function ChatDock({
                 ) : (
                     <textarea
                         ref={inputRef}
+                        className={stacked ? 'u-chat-dock-field' : undefined}
+                        data-empty={stacked && value === '' ? '' : undefined}
                         rows={1}
                         wrap="soft"
                         value={value}
@@ -138,16 +205,15 @@ export function ChatDock({
                         disabled={fieldLocked}
                         aria-label={t.message}
                         style={{
-                            flex: 1,
+                            flex: stacked ? 'none' : 1,
                             minWidth: 0,
-                            minHeight: TEXTAREA_MIN_HEIGHT,
-                            maxHeight: TEXTAREA_MAX_HEIGHT,
+                            minHeight: stacked ? undefined : TEXTAREA_MIN_HEIGHT,
+                            maxHeight: stacked ? undefined : TEXTAREA_MAX_HEIGHT,
                             border: 0,
-                            // no inline outline: the global :focus-visible ring must show on the message field
-                            padding: '7px 0',
+                            padding: stacked ? '7px 10px' : '7px 0',
                             resize: 'none',
                             overflowX: 'hidden',
-                            overflowY: 'hidden',
+                            overflowY: stacked ? undefined : 'hidden',
                             background: 'transparent',
                             color: 'var(--cream)',
                             fontFamily: 'var(--font-text)',
@@ -160,44 +226,12 @@ export function ChatDock({
                         }}
                     />
                 )}
-                {inlineAction}
-                {recording ? (
-                    <>
-                        <IconButton s={34} title={t.stopRecording} disabled={disabled} onClick={voice?.onStop} style={tile}>
-                            <Icon name="stop" size={18}/>
-                        </IconButton>
-                        <IconButton s={34} title={t.sendRecording} disabled={disabled || generationActive} onClick={voice?.onSend} style={tile}>
-                            <Icon name="arrowUp" size={18}/>
-                        </IconButton>
-                    </>
-                ) : (
-                    <>
-                        {voiceState === 'failed' && (
-                            <IconButton s={34} title={t.retryTranscription} disabled={disabled || generationActive}
-                                        onClick={voice?.onRetry} style={tile} color="var(--accent-2)">
-                                <Icon name="retry" size={18}/>
-                            </IconButton>
-                        )}
-                        <IconButton s={34}
-                                    title={transcribing ? t.transcribing : voiceDisabled ? t.voiceUnavailable : t.voiceInput}
-                                    aria-busy={transcribing || undefined}
-                                    disabled={micLocked} onClick={voice ? voice.onStart : onMic} style={tile}>
-                            <span className={transcribing ? 'u-pending' : undefined} style={{display: 'flex'}}>
-                                <Icon name="mic" size={18}/>
-                            </span>
-                        </IconButton>
-                        {generationActive ? (
-                            <IconButton s={34} title={t.stopGeneration} type="button" onClick={onStop} style={tile}>
-                                <Icon name="stop" size={18}/>
-                            </IconButton>
-                        ) : (
-                            <IconButton s={34} title={t.send} type="submit" disabled={fieldLocked || value.trim() === ''}
-                                        style={tile}>
-                                <Icon name="arrowUp" size={18}/>
-                            </IconButton>
-                        )}
-                    </>
-                )}
+                {stacked ? (
+                    <div className="u-chat-dock-controls">
+                        {inlineAction}
+                        <div className="u-chat-dock-voice-and-send">{voiceAndSend}</div>
+                    </div>
+                ) : <>{inlineAction}{voiceAndSend}</>}
             </div>
         </form>
     )
