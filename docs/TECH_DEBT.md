@@ -10,8 +10,8 @@ are documented. Claude Code retains its project permissions and hooks. Equivalen
 
 In the tooling follow-up, verify which Codex mechanisms cover each supported shell, file-edit and remote Git
 operation. Add and test the missing protections for branch and history operations, explicit staging and commit
-format, separate push and PR confirmation, process and database commands, environment-file access, source/test
-content rules and JVM test-first evidence. Use the existing [Claude hook cases](../.claude/hooks/test/cases/)
+format, publishing approvals for the [selected workflow](WORKFLOW_GIT.md#working-modes), process and database
+commands, environment-file access, source/test content rules and JVM test-first evidence. Use the existing [Claude hook cases](../.claude/hooks/test/cases/)
 for comparison. Document any rules that still depend on the session or reviewer, including working-mode
 checkpoints and independent review completion.
 
