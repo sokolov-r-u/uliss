@@ -140,7 +140,8 @@ field and `NoteEditor` — TipTap with `@tiptap/markdown` and the design system'
 without seeing Markdown; the extensions also cover tables, code, links and quotes so an edit keeps them. `Original`
 shows the saved version in place of the editor without losing edits. Save sends `PUT /note/notes/{noteId}` with the
 version the edit started from; an unchanged text goes back as stored. Cancel with edits asks first, and closing the tab
-with edits triggers the browser warning; leaving through an in-app link does not (see `docs/TECH_DEBT.md`).
+with edits triggers the browser warning. In-app navigation to a different pathname also asks before discarding
+changes (see the [guard coverage](../../docs/TECH_DEBT.md#guard-unsaved-note-edits-against-in-app-navigation-web)).
 
 ## Onboarding
 

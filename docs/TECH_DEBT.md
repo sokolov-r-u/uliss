@@ -631,7 +631,8 @@ independent improvement to chat continuity.
 
 ## Guard unsaved note edits against in-app navigation (`web`)
 
-**Status:** implemented for dirty note forms on navigation to a different pathname. The data router's
+**Status:** implemented for dirty note forms on navigation to a different pathname
+([#107](https://github.com/sokolov-r-u/uliss/pull/107)). The data router's
 [`useLeaveGuard`](../module/web/src/ui/useLeaveGuard.ts) blocks in-app navigation, including browser history, and
 registers a native unload warning. Cancel has its own discard confirmation. Clean or saved forms can leave.
 [#132](https://github.com/sokolov-r-u/uliss/pull/132) refined the warning when switching notes through the sidebar.
@@ -639,8 +640,7 @@ The [unit](../module/web/src/notes/NoteDetailPage.edit.test.tsx) and
 [visual](../module/web/visual/tests/note-edit.spec.ts) tests cover sidebar switching, browser Back, Cancel and
 unload handling across their respective layers.
 
-**Open:** same-path query and hash changes bypass the guard. Verify preservation on these transitions and browser
-Forward before claiming coverage across every navigation path.
+**Open:** same-path query and hash changes bypass the guard. Verify preservation on these transitions, browser Forward, and exits outside the router (such as sign-out) before claiming coverage across every navigation path.
 
 ## A login after opening an auth-server page still lands on its 404 (`auth`)
 

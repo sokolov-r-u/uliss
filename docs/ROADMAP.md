@@ -61,8 +61,10 @@ unload. See the [coverage and follow-up](TECH_DEBT.md#guard-unsaved-note-edits-a
 
 ### Chat and note follow-ups
 
-- Repeated Summarize updates the existing main summary note. The note-page "Summarize again" action is gated by
-  `note-resummarize` ([chat flow](../module/web/README.md#chat), [#95](https://github.com/sokolov-r-u/uliss/pull/95)).
+- Repeated Summarize can update the existing main note ([#43](https://github.com/sokolov-r-u/uliss/pull/43)) or
+  create a separate note from new messages ([#115](https://github.com/sokolov-r-u/uliss/pull/115)). The separate
+  note-page "Summarize again" action rewrites the note and is gated by `note-resummarize`
+  ([#95](https://github.com/sokolov-r-u/uliss/pull/95)).
 - Chat context uses ready summary notes with an overlap at the summary boundary and the messages after it. Long
   unsummarized tails are limited and summarized in chunks
   ([#116](https://github.com/sokolov-r-u/uliss/pull/116), [#118](https://github.com/sokolov-r-u/uliss/pull/118)).
@@ -84,7 +86,8 @@ unload. See the [coverage and follow-up](TECH_DEBT.md#guard-unsaved-note-edits-a
   and the summary boundary. Check the repeated-search rate in the `notes search call` logs first.
 
 - Edit a chat message: later messages are removed and the reply is generated again. Design first: edits before the
-  summarized boundary, a reply still being generated, deleting versus marking messages, a plain "regenerate".
+  summarized boundary, a reply still being generated, deleting versus marking messages, and regeneration of a
+  completed reply. Failed or interrupted replies already support [retry](../module/web/src/chat/ChatPage.test.tsx).
 - Start a new chat from a note to expand on its topics; the note is the chat's starting context. Design first: how the
   note reaches the model and where notes produced by that chat are placed (for example, as child notes).
 - Account settings backed by `user-service`.
