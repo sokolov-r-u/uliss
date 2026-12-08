@@ -492,7 +492,8 @@ export async function authFetch(path: string, init?: RequestInit): Promise<Respo
         // Like the server, an accepted message lifts its chat in chat lists.
         const active = chats.find((item) => item.id === chatMessages[1])
         if (active) active.updatedAt = '2026-06-24T11:00:00Z'
-        const activity = params.get('chatSearch') === 'web' ? 'SEARCHING_WEB' : 'SEARCHING_NOTES'
+        const requestsWebSearch = JSON.parse(String(init?.body ?? '{}')).webSearchRequested === true
+        const activity = params.get('chatSearch') === 'web' && requestsWebSearch ? 'SEARCHING_WEB' : 'SEARCHING_NOTES'
         return openReplyStream(chatMessages[1], [`event:activity\ndata:${activity}\n\n`])
     }
     if (chatMessages) {

@@ -13,11 +13,16 @@ test('a sent message shows what the assistant is doing until its reply starts', 
 
 test('a chat shows the web search indicator during a lookup', async ({page}) => {
     await openRoute(page, '/chats/c1', 'chatSearch=web')
+    const webSearch = page.getByRole('button', {name: 'Web search'})
+    await expect(webSearch).toHaveAttribute('aria-pressed', 'false')
+    await webSearch.click()
+    await expect(webSearch).toHaveAttribute('aria-pressed', 'true')
     await page.getByRole('textbox', {name: 'Message'}).fill('Check the release date')
     await page.getByRole('button', {name: 'Send'}).click()
 
     await expect(page.getByRole('status').filter({hasText: 'searching the web…'})).toBeVisible()
     await expect(page.getByText('searching notes…')).toHaveCount(0)
+    await expect(webSearch).toHaveAttribute('aria-pressed', 'false')
 })
 
 test('a message in an older chat moves it to the top of the side navigation', async ({page}) => {
