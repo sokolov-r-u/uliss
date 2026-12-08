@@ -97,6 +97,11 @@ function skyPoster(noteId: string) {
 }
 
 const constellations = createConstellationStore(empty, subtreeOf)
+if (params.has('longMusicBranch')) {
+    for (let index = 1; index <= 24; index++) {
+        constellations.create({name: `Album ${index}`, parentId: K.music})
+    }
+}
 // `?places=on` places n1 in Jazz (under Music) and n2 in Films, for the Notes constellation filter
 if (params.get('places') === 'on' && !empty) {
     constellations.addPlace('n1', K.jazz)

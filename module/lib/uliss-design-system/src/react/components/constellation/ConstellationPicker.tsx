@@ -12,8 +12,8 @@ import {constellationPickerMessages} from './ConstellationPicker.messages'
 // scrolls beyond them. The action button under the list confirms the
 // selection. A search stays in the tree: it marks the matches, unfolds the
 // branches down to them and steps through them (the current match is the
-// selection). Creating happens where the user stands: "+ New in <selected>"
-// adds a sub-constellation, "+ New constellation" a root. Where a note can be
+// selection). Expanded constellations offer inline child creation, and the
+// button below search creates roots. Where a note can be
 // a target too (`notes`), notes are tree nodes: in each of their
 // constellations, sub-notes under their parent, the rest in a last branch.
 
@@ -349,7 +349,7 @@ export function ConstellationPicker({
     }
 
     const nameField = (parentId: string | null, depth: number) => (
-        <div role="listitem" key={`new-${parentId ?? 'root'}`}
+        <div role={parentId === null ? undefined : 'listitem'} key={`new-${parentId ?? 'root'}`}
              style={{display: 'flex', alignItems: 'center', gap: 6, padding: `4px 6px 4px ${11 + depth * STEP}px`,
                  borderTop: '1px solid var(--line)'}}>
             <input value={draft} autoFocus maxLength={80} disabled={creating}
@@ -441,6 +441,12 @@ export function ConstellationPicker({
                         {node.count != null &&
                             <span style={{fontFamily: 'var(--font-text)', fontSize: 10, color: 'var(--text-faint)'}}>{node.count}</span>}
                     </button>}
+                {!needle && onCreate && isOpen && node.kind === 'constellation' &&
+                    <IconButton s={44} title={t.newConstellationIn(node.name)}
+                                disabled={creating || busy || creatingIn === node.id}
+                                style={{flexShrink: 0}} onClick={() => startCreating(node.id)}>
+                        <Icon name="plus" size={14}/>
+                    </IconButton>}
             </div>
         )
     }
@@ -449,33 +455,17 @@ export function ConstellationPicker({
     if (lead && !needle) {
         rows.push(quietRow('lead', 0, lead.label, lead.onSelect))
     }
-    // "+ New in <selected>" goes after the selection's last visible descendant.
-    const createAfter = !needle && selectedConstellation && onCreate
-        ? visible.reduce((last, node, index) =>
-            node.key === selectedConstellation.key || node.ancestors.includes(selectedConstellation.key) ? index : last, -1)
-        : -1
-    visible.forEach((node, index) => {
+    visible.forEach((node) => {
         rows.push(nodeRow(node, rows.length === 0))
-        if (index === createAfter && selectedConstellation) rows.push(createRowFor(selectedConstellation))
+        if (!needle && onCreate && node.kind === 'constellation' && shownOpen.has(node.key) && creatingIn === node.id) {
+            rows.push(nameField(node.id, node.depth + 1))
+        }
     })
-
-    function createRowFor(branch: TreeNode): ReactNode {
-        return creatingIn === branch.id
-            ? nameField(branch.id, branch.depth + 1)
-            : quietRow(`add-${branch.id}`, branch.depth + 1, t.addNewIn(branch.name),
-                () => startCreating(branch.id), busy)
-    }
 
     if (canCreateTyped) {
         rows.push(quietRow('create', 0, createParent ? t.createTypedIn(typed, byId.get(createParent)?.name ?? '')
             : t.createTyped(typed), () => void create(typed, createParent), creating || busy))
     }
-    if (!needle && onCreate) {
-        rows.push(creatingIn === null
-            ? nameField(null, 0)
-            : quietRow('new-root', 0, t.addNewConstellation, () => startCreating(null), busy))
-    }
-
     return (
         <div style={{
             display: 'flex',
@@ -526,6 +516,13 @@ export function ConstellationPicker({
                 </>}
                 {onClose && <IconButton s={44} title={t.close} onClick={onClose}><Icon name="close" size={13}/></IconButton>}
             </div>
+            {!needle && onCreate && <>
+                <div style={{display: 'flex', flexShrink: 0, padding: 8, borderBottom: '1px solid var(--line)'}}>
+                    <Button size="sm" variant="quiet" disabled={creating || busy || creatingIn === null}
+                            onClick={() => startCreating(null)}>{t.addNewConstellation}</Button>
+                </div>
+                {creatingIn === null && nameField(null, 0)}
+            </>}
             <div role="list" style={fill ? {flex: 1, minHeight: 0, overflowY: 'auto'}
                 : {maxHeight: LIST_HEIGHT, overflowY: 'auto'}}>
                 {needle && matches.length === 0 && !canCreateTyped && <p style={{

@@ -76,12 +76,18 @@ describe('ConstellationPicker', () => {
         expect(screen.queryByRole('button', {name: 'Make it a root'})).not.toBeInTheDocument()
     })
 
-    it('creates a sub-constellation in the selection and selects it', async () => {
+    it('creates a child above the children of an expanded branch without selecting the parent', async () => {
         const onCreate = vi.fn(async () => 'bebop')
         const {rerender} = render(<ConstellationPicker items={ITEMS} action={add} onPick={vi.fn()} onCreate={onCreate}/>)
 
-        await userEvent.click(screen.getByRole('button', {name: /^Music/}))
-        await userEvent.click(screen.getByRole('button', {name: '+ New in Music'}))
+        await userEvent.click(screen.getByRole('button', {name: /^Films/}))
+        await userEvent.click(screen.getByRole('button', {name: 'Expand Music'}))
+        const createChild = screen.getByRole('button', {name: 'New constellation in Music'})
+        createChild.focus()
+        await userEvent.keyboard('{Enter}')
+        expect(screen.getByRole('button', {name: 'Collapse Music'})).toHaveAttribute('aria-expanded', 'true')
+        expect(screen.getByRole('button', {name: 'Add to Films'})).toBeEnabled()
+        expect(rowNames().slice(0, 3)).toEqual(['Music3', 'Create', 'Jazz2'])
         await userEvent.type(screen.getByRole('textbox', {name: 'New constellation in Music'}), '  Be   bop {Enter}')
 
         expect(onCreate).toHaveBeenCalledWith('Be bop', 'music')
@@ -103,7 +109,11 @@ describe('ConstellationPicker', () => {
         expect(screen.queryByRole('button', {name: /^Create/})).not.toBeInTheDocument()
         await userEvent.clear(search())
 
-        await userEvent.click(screen.getByRole('button', {name: '+ New constellation'}))
+        const createRoot = screen.getByRole('button', {name: '+ New constellation'})
+        expect(screen.getByRole('list')).not.toContainElement(createRoot)
+        await userEvent.tab()
+        expect(createRoot).toHaveFocus()
+        await userEvent.keyboard('{Enter}')
         await userEvent.type(screen.getByRole('textbox', {name: 'New constellation'}), 'Books{Enter}')
         expect(onCreate).toHaveBeenLastCalledWith('Books', null)
     })
@@ -310,7 +320,7 @@ describe('ConstellationPicker', () => {
             await userEvent.click(screen.getByRole('button', {name: /^Films/}))
             await userEvent.click(screen.getByRole('button', {name: /^Kind of Blue/}))
 
-            expect(screen.queryByRole('button', {name: /^\+ New in/})).not.toBeInTheDocument()
+            expect(screen.queryByRole('button', {name: 'New constellation in Kind of Blue'})).not.toBeInTheDocument()
             expect(screen.getByRole('button', {name: '+ New constellation'})).toBeInTheDocument()
         })
 

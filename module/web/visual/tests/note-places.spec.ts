@@ -50,7 +50,7 @@ test('a note is placed through the tree picker, keeps one place per line and cha
 
     await panel.getByRole('button', {name: 'Add to…'}).click()
     await panel.getByRole('button', {name: /^Fear/}).click()
-    await panel.getByRole('button', {name: '+ New in Fear'}).click()
+    await panel.getByRole('button', {name: 'New constellation in Fear'}).click()
     await panel.getByRole('textbox', {name: 'New constellation in Fear'}).fill('Night')
     await page.keyboard.press('Enter')
     await panel.getByRole('button', {name: 'Add to Night'}).click()

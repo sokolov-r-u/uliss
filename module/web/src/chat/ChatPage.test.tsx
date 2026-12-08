@@ -1377,7 +1377,7 @@ describe('ChatPage summary place picker', () => {
         const dialog = await openPicker()
         await openPlace(dialog)
         await userEvent.click(step().getByRole('button', {name: /^Music/}))
-        await userEvent.click(step().getByRole('button', {name: '+ New in Music'}))
+        await userEvent.click(step().getByRole('button', {name: 'New constellation in Music'}))
         await userEvent.type(step().getByRole('textbox', {name: 'New constellation in Music'}), 'Rock{Enter}')
 
         // the step shows it: the dialog's own message block is hidden under the step
