@@ -625,6 +625,22 @@ Chat replies still use `note.assistant.reasoning-effort=none` for the evaluation
 Changing that effort, including testing the former `low` value, is part of the planned
 Responses evaluation and prompt experiments.
 
+## Evaluate Spring AI Session Memory for chat continuity (`note-service`)
+
+**Status:** deferred for evaluation. Uliss builds the model context from its own chat history, profile and saved
+summary notes. The `searchNotes` tool results are available during the tool loop and are dropped from the
+history used by later turns.
+
+[Spring AI Session Memory](https://docs.spring.io/spring-ai/reference/api/session.html) can replay tool calls and
+their recorded results across turns in a chat. Compare it with the existing context on multi-turn scenarios.
+Measure follow-up accuracy, repeated searches, prompt size and latency. Before adopting it, check how session
+retention, deletion and compaction would fit Uliss chat ownership and the existing summary boundary.
+
+The [chat working memory task](ROADMAP.md#1-chats-and-notes) tracks a bounded set of note references per chat,
+loads current note content for later turns, and excludes notes already represented in the prompt from new
+search results. Session Memory replays the content returned at the time of the search. Evaluate it as an
+independent improvement to chat continuity.
+
 ## Guard unsaved note edits against in-app navigation (`web`)
 
 **Status:** not implemented. Note edit mode warns on tab close (`beforeunload`) and asks before Cancel, but leaving

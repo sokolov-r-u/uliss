@@ -6,10 +6,13 @@ The original design workspace provides the prototypes. The existing Uliss artifa
 
 ## Preparing the local bundle
 
-Use the local converter scripts from the repository root after installing the converter and its dependencies in
-the ignored `.ds-sync/` directory. Install the workspace dependencies with `npm ci` from the repository root
-as well. The scripts can run from either client. A checkout without that tool setup can hand off the merged
-commit to a session that already has it.
+Run from the repository root at the merged source revision. Install workspace dependencies with `npm ci`.
+The converter is a separate local tool. A fresh checkout needs a working copy of the ignored `.ds-sync/` setup
+from a session that has it, including `resync.mjs`, its companion files and the dependency manifests. With the
+supplied lockfile, install its dependencies using `npm ci --prefix .ds-sync`. Check that the installed Playwright
+matches the web workspace's `@playwright/test` version and that the browser build it expects is available.
+If the setup is unavailable, hand off the merged commit to a session that already has it. If the Codex sandbox
+blocks Chromium, use Codex's command approval for local validation or hand off the validation.
 
 ```bash
 bash .design-sync/build-dist.sh
@@ -18,6 +21,7 @@ node .ds-sync/resync.mjs --config .design-sync/config.json --node-modules .desig
 
 `resync.mjs` runs the bundle build, validation and preview capture. Check `verification.pendingGrade` in
 `ds-bundle/.resync-verdict.json` and inspect the captured contact sheets in `ds-bundle/_screenshots/review/`.
+Use output from the run for that merged commit. If the verdict is missing, validation is still pending.
 A successful exit can still leave preview grades pending. Include any outstanding preview checks in the handoff
 and complete them before publication. Omit `--remote` for the artifact workflow.
 

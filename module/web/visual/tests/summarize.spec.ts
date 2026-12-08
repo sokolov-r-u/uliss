@@ -42,6 +42,48 @@ test('the first summary goes into the branch picked before it starts', async ({p
         .toContainText('Constraints and the small room')
 })
 
+test('creation controls stay reachable in the narrow place picker', async ({page}) => {
+    await page.setViewportSize({width: 390, height: 720})
+    await openRoute(page, '/chats/c1', 'longMusicBranch')
+    await page.getByRole('button', {name: 'Summarize'}).click()
+    const dialog = summaryDialog(page)
+    await dialog.getByRole('button', {name: 'Place: Choose a place'}).click()
+    const step = placeStep(page)
+    const tree = step.getByRole('list')
+    const rootAction = step.getByRole('button', {name: '+ New constellation'})
+
+    await tree.getByRole('button', {name: /^Music/}).click()
+    const childAction = tree.getByRole('button', {name: 'New constellation in Music'})
+    await expect(childAction).toBeInViewport()
+    await childAction.press('Enter')
+    const childName = tree.getByRole('textbox', {name: 'New constellation in Music'})
+    await expect(childName).toBeFocused()
+    const firstChild = tree.getByRole('button', {name: /^Jazz/})
+    await expect.poll(async () => (await childName.boundingBox())!.y < (await firstChild.boundingBox())!.y).toBe(true)
+    await childName.fill('Rock')
+    await tree.getByRole('button', {name: 'Create', exact: true}).click()
+    await expect(step.getByRole('button', {name: 'Put in Rock'})).toBeEnabled()
+
+    const rootPosition = await rootAction.boundingBox()
+    expect(await tree.evaluate((element) => {
+        element.scrollTop = element.scrollHeight
+        return element.scrollTop
+    })).toBeGreaterThan(0)
+    await expect(rootAction).toBeInViewport()
+    expect(await rootAction.boundingBox()).toEqual(rootPosition)
+    await rootAction.press('Enter')
+    const rootName = step.getByRole('textbox', {name: 'New constellation', exact: true})
+    await expect(rootName).toBeFocused()
+    await rootName.fill('Books')
+    await rootName.press('Enter')
+    await expect(step.getByRole('button', {name: 'Put in Books'})).toBeEnabled()
+    await tree.getByRole('button', {name: 'Collapse Music'}).click()
+    await expect(tree.getByRole('button', {name: /^Rock/})).toHaveCount(0)
+    await expect(tree.getByRole('button', {name: /^Books/})).toBeVisible()
+    await step.getByRole('button', {name: 'Put in Books'}).click()
+    await expect(dialog.getByRole('button', {name: 'Place: Books'})).toBeFocused()
+})
+
 test('a summary with an empty place has none', async ({page}) => {
     await openRoute(page, '/chats/c1')
     await page.getByRole('button', {name: 'Summarize'}).click()
@@ -146,15 +188,19 @@ test('choosing a place is a step of the same dialog: same size, Back and Escape 
     await expect(page.getByRole('status', {name: 'Summary note'})).toHaveCount(0)
 })
 
-test('the place tree shows five rows inline and fills the step in the dialog', async ({page}) => {
+test('the creation action and place tree fill the step in the dialog', async ({page}) => {
     await page.setViewportSize({width: 1280, height: 800})
     await openRoute(page, '/chats/c1')
     await page.getByRole('button', {name: 'Summarize'}).click()
     await summaryDialog(page).getByRole('button', {name: 'Place: Choose a place'}).click()
-    const list = placeStep(page).getByRole('list')
+    const step = placeStep(page)
+    const list = await step.getByRole('list').boundingBox()
+    const rootAction = await step.getByRole('button', {name: '+ New constellation'}).boundingBox()
+    const confirm = await step.getByRole('button', {name: 'Select a place'}).boundingBox()
 
-    // the tree takes the room under the title, well past five rows
-    const box = await list.boundingBox()
-    expect(box?.height ?? 0).toBeGreaterThan(5 * 45)
+    // The tree fills the space between the pinned action and the confirmation footer.
+    expect(list!.y).toBeGreaterThanOrEqual(rootAction!.y + rootAction!.height)
+    expect(list!.height).toBeGreaterThan(0)
+    expect(confirm!.y - (list!.y + list!.height)).toBeCloseTo(9)
 })
 

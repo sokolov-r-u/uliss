@@ -34,10 +34,11 @@ branches down to them and steps through them.
 - `exclude` hides rows that cannot be picked with their subtrees — a moving branch, a moving note with its sub-notes.
   Never grey them out.
 - `lead` is a first row that acts at once ("Make it a root"); it hides while the user searches.
-- `onCreate(name, parentId)` adds "+ New in <selected>" under a selected constellation, "+ New constellation" for a
-  root, and "Create “…”" while searching — in the selection kept from before the search, at the root when the
-  selection is the current match — unless a sibling already has the name. It resolves to the new id, which becomes the
-  selection. Leave it out where creating makes no sense (moving a branch).
+- With `onCreate(name, parentId)`, each expanded constellation has a labelled plus button that opens a child name field
+  before its children without changing the selection. "+ New constellation" below search opens a root name field
+  outside the scrolling list. During search, "Create “…”" uses the selection kept from before the search, or the root
+  when the selection is the current match, unless a sibling already has the name. The new id becomes the selection.
+  Leave `onCreate` out where creating makes no sense (moving a branch).
 - It is an inline block with a hard edge; the host decides where it sits. Escape in the search field calls `onClose`;
   Escape in a name field only cancels that field.
 - Every row is a native button; the selected row is `aria-pressed`; the search field is labelled by `label` (default

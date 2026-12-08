@@ -60,6 +60,11 @@ A "+" on the Notes screen opens the note editor on an empty note; `POST /note/no
 
 ### 1. Chats and notes
 
+- Highest priority. Chat working memory: notes found by the chat's notes search are kept for the chat, so later turns
+  see their current content without searching again and a search does not return what the chat already has. Today
+  results live only within one turn. Design first: a cap and eviction for the kept items, how they reach the prompt,
+  and the summary boundary. Check the repeated-search rate in the `notes search call` logs first.
+
 - Update the chat's existing note on a repeated Summarize instead of creating a new one.
 - Edit a chat message: later messages are removed and the reply is generated again. Design first: edits before the
   summarized boundary, a reply still being generated, deleting versus marking messages, a plain "regenerate".
@@ -152,6 +157,9 @@ Squash Flyway migrations, deploy to production, and switch migrations to append-
 
 ## After the MVP
 
+- Chat reply styles: let users choose how the assistant responds, for example concisely, seriously, enthusiastically,
+  or with dry humor or sarcasm. Define each style through prompt instructions first, then evaluate whether a
+  style-specific temperature improves it where the model supports temperature control.
 - The system proposes additional constellations for a note through Updates.
 - Sources of a chat reply (to think over; may move before the MVP): the notes found by the chat's notes search are
   shown under the reply and link to the notes. Needs a many-to-many link between an assistant message and notes

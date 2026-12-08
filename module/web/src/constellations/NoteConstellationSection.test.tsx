@@ -174,7 +174,7 @@ describe('NoteConstellationSection', () => {
         await openPicker()
         await userEvent.click(screen.getByRole('button', {name: /^Music/}))
         await userEvent.click(screen.getByRole('button', {name: /^Jazz/}))
-        await userEvent.click(screen.getByRole('button', {name: '+ New in Jazz'}))
+        await userEvent.click(screen.getByRole('button', {name: 'New constellation in Jazz'}))
         await userEvent.type(screen.getByRole('textbox', {name: 'New constellation in Jazz'}), 'Bebop{Enter}')
 
         expect(createConstellation).toHaveBeenCalledWith('Bebop', 'jazz')

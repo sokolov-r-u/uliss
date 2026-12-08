@@ -287,6 +287,31 @@ describe('ChatPage summary flow', () => {
         expect(sessionStorage.getItem('uliss.chat-initial-turn.v1')).toBeNull()
     })
 
+    it('sends the web-search choice for one message with the feature flag off', async () => {
+        mockedInitialStream.mockImplementation(async (_content, _key, options) => {
+            options.onChatId('chat-new')
+            options.onTurnId('turn-new')
+            return 'done'
+        })
+        mockedGetMessages.mockResolvedValue(messagePage([
+            {id: 'u-new', turnId: 'turn-new', role: 'USER', status: 'COMPLETE', content: 'First question'},
+            {id: 'a-new', turnId: 'turn-new', role: 'ASSISTANT', status: 'COMPLETE', content: 'Saved answer'},
+        ]))
+
+        renderNewPage()
+        const input = await screen.findByRole('textbox', {name: 'Message'})
+        const webSearch = screen.getByRole('button', {name: 'Web search'})
+        expect(webSearch).toHaveAttribute('aria-pressed', 'false')
+        await userEvent.click(webSearch)
+        expect(webSearch).toHaveAttribute('aria-pressed', 'true')
+        await userEvent.type(input, 'First question')
+        await userEvent.click(screen.getByRole('button', {name: 'Send'}))
+
+        expect(await screen.findByText('Saved answer')).toBeInTheDocument()
+        expect(mockedInitialStream.mock.calls[0]?.[2].webSearchRequested).toBe(true)
+        expect(screen.getByRole('button', {name: 'Web search'})).toHaveAttribute('aria-pressed', 'false')
+    })
+
     it('shows web search activity even after reply text starts', async () => {
         const steps: Array<() => void> = []
         const step = () => new Promise<void>((resolve) => steps.push(resolve))
@@ -1377,7 +1402,7 @@ describe('ChatPage summary place picker', () => {
         const dialog = await openPicker()
         await openPlace(dialog)
         await userEvent.click(step().getByRole('button', {name: /^Music/}))
-        await userEvent.click(step().getByRole('button', {name: '+ New in Music'}))
+        await userEvent.click(step().getByRole('button', {name: 'New constellation in Music'}))
         await userEvent.type(step().getByRole('textbox', {name: 'New constellation in Music'}), 'Rock{Enter}')
 
         // the step shows it: the dialog's own message block is hidden under the step

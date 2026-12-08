@@ -73,11 +73,17 @@ text face; the wordmark stays Cinzel.
 ## Design sources
 
 The original Claude Design project "Uliss Design System" (`f1d69f89-fcda-4e49-a0b2-d6ed9e9235d6`) holds the
-`PROT *` prototypes for upcoming features. Read the matching prototype via `DesignSync get_file` in Claude Code.
-If the session has no prototype access, ask the user for an export or a read-only handoff from a session with
-access. Use the named prototype's screens, states and interaction notes to agree the spec before implementing
-the affected UI. Raise conflicts with the current kit with the user. The original workspace is read-only in
-this workflow.
+`PROT *` prototypes for upcoming features. While the original workspace is accessible, read it without editing,
+using `DesignSync get_file` in Claude Code. Standalone Claude Design closes on December 14, 2026.
+[Anthropic's migration and export instructions](https://support.claude.com/en/articles/17440474-move-from-standalone-claude-design-to-claude)
+explain how to retain project files and which discussions need to be saved separately.
+
+If Codex lacks access, ask for a project export or a read-only handoff from a session with access. The handoff
+should include the exact `PROT *` name and a source link or file path, the relevant screens and states, and
+interaction notes covering transitions and edge cases. Capture any decisions that live only in project chats
+or comments.
+Use the handoff to agree the spec before implementing the affected UI. Ask the user about missing behavior or
+conflicts with the current kit.
 
 For existing components, use the committed source, tokens and adjacent `<Component>.prompt.md` files.
 The [Uliss artifact](https://claude.ai/artifact/FRbUk8RgfNdLPZ3Dr2E1Sy) mirrors the package. Designs made with it
