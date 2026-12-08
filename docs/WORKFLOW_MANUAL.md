@@ -3,7 +3,8 @@
 Manual mode is a stricter, step-by-step workflow. It is off by default.
 
 - Enter: the user says "ручной режим". Exit: the user says "обычный режим". It lasts until exited or until the session
-  ends; a new session always starts in the default mode.
+  ends; a new session always starts in the default mode. An explicit manual request takes precedence for labelled
+  issues too. Exiting restores the [default workflow](WORKFLOW_GIT.md#working-modes).
 - Every rule of the default workflow in the root [AGENTS.md](../AGENTS.md) still applies unless this file overrides it.
 
 ## Overrides

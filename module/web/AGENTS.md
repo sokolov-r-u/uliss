@@ -49,6 +49,9 @@ editing the SPA.
 
 ## Testing workflow
 
+- In the [agent-ready workflow](../../docs/WORKFLOW_GIT.md#agent-ready-workflow), run typecheck and applicable
+  Vitest and Playwright regression checks before the exact-head Docker handoff. Use the shared review, CI, and
+  approval rules. For other workflows, follow the sequence below.
 - No TDD here: the web tests are too slow for red–green cycles. Implement the change and check it with `typecheck`,
   then ask for explicit permission to deploy for the user's manual UI check. After permission, run
   `./gradlew buildAllImages` and `docker compose -f infra/docker-compose.yml --profile full up -d`.
@@ -76,5 +79,5 @@ editing the SPA.
 - When a frontend visual/snapshot test fails, inspect the expected, actual, and diff artifacts and identify the
   affected source and snapshot files. Tell the user which screens changed and what to review; wait for the user's
   explicit approval before changing expected screenshots. After approval, update only the approved failing titles with
-  `visual:update -- --grep <title>`, rerun those exact titles with `visual:test -- --grep <title>`, then request permission to push so
+  `visual:update -- --grep <title>`, rerun those exact titles with `visual:test -- --grep <title>`, then follow the selected workflow's publishing rules so
   CI can run the complete visual suite. Never change component geometry solely to match an outdated snapshot.

@@ -10,8 +10,11 @@ used by Kiro. Output is one task file from `docs/TASK_TEMPLATE.md`, plus `docs/T
 user defers; no code is written.
 
 You build what you believe the user wants, and that belief is thinner than it feels. The goal is a task file a
-builder could implement without asking anything that changes the result — and the user having seen every
-architectural trade-off that matters before saying «го».
+builder could implement without asking anything that changes the result — and every material architectural trade-off having been agreed with the user before implementation.
+
+For an explicitly started [agent-ready issue](../../../docs/WORKFLOW_GIT.md#agent-ready-workflow), use the issue
+as the brief. Resolve routine details from the repository. Apply the steps below where they resolve material
+questions. The explicit start counts as the go-ahead once those questions are resolved.
 
 ## 1. Look before asking
 
@@ -71,7 +74,7 @@ becomes a test:
 
 ## 6. Builder check
 
-Before asking for «го», dispatch an independent reviewer using the builder-check brief in
+When material questions remain in the plan or a builder check is otherwise required, dispatch an independent reviewer using the builder-check brief in
 `docs/WORKFLOW_REVIEW.md` with the task file
 path. Sort what it returns:
 
@@ -79,10 +82,9 @@ path. Sort what it returns:
 - **minor**, a sensible builder settles it without changing the result → decide, mark it «решение агента»;
 - **the user's**, the answer changes what gets built → ask in one message, most important first.
 
-That is the only round of questions the check produces. Then give the user the task file and the list of your own
-calls to check.
+Give the user the task file and your decisions when asking for their input.
 
 ## Gate
 
-No production code, scaffolding or dependency changes before the user's explicit «го» / «реализуй». Reading,
+No production code, scaffolding or dependency changes before the explicit go-ahead defined in the [Git workflow](../../../docs/WORKFLOW_GIT.md#working-modes). Reading,
 searching and web research are fine. A change of scope during implementation comes back here.
