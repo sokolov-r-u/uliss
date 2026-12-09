@@ -76,3 +76,28 @@ for the supported commands, routing, image build, and GHCR publishing flow.
 
 Start with [repository instructions](AGENTS.md). [Claude Code compatibility](CLAUDE.md) describes the
 legacy client setup. Deferred engineering work is tracked in [TECH_DEBT.md](docs/TECH_DEBT.md).
+
+## Shared agent skills
+
+Uliss uses the workflows from [agent-skills](https://github.com/sokolov-r-u/agent-skills), including
+`discuss`, `debugging`, and `tdd`. Use a checkout that contains all eight skills and point
+`AGENT_SKILLS_REPO` at its absolute path. From the root of each Uliss checkout:
+
+```sh
+(
+  : "${AGENT_SKILLS_REPO:?Set AGENT_SKILLS_REPO}"
+  for skill in agent-loop architecture debugging discuss git-practices planning-and-task-breakdown refactoring tdd; do
+    source="$AGENT_SKILLS_REPO/skills/$skill"
+    target=".agents/skills/$skill"
+    if [ ! -f "$source/SKILL.md" ]; then
+      printf 'Missing skill: %s\n' "$source" >&2
+      exit 1
+    fi
+    [ "$source/SKILL.md" -ef "$target/SKILL.md" ] && continue
+    ln -s "$source" ".agents/skills/" || exit 1
+  done
+)
+```
+
+Codex discovers the links in `.agents/skills/`. Claude Code's three project wrappers read the same files.
+The links are ignored by Git and need to be set up in each checkout.

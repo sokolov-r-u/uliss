@@ -22,8 +22,9 @@
 
 1. **Discussion.** Before any code, ask until the final result and acceptance criteria are unambiguous: behavior,
    edge cases, errors, UI, what is out of scope. Ask in Russian; use the web when it helps. Do not write code yet.
-   Follow the project `discuss` skill for architecture options, acceptance criteria, and a builder check where
-   applicable. In the agent-ready workflow, use the existing issue and ask only about material gaps.
+   Use `discuss` to compare architecture options, agree on material choices and write observable acceptance
+   criteria in EARS form (always, when, while, or if). Run the builder check when material questions remain
+   in the plan. In the agent-ready workflow, use the existing issue and ask only about material gaps.
 2. **Plan.** Write `docs/tasks/YYYY-MM-DD-<short-name>.md` from `docs/TASK_TEMPLATE.md`, in Russian. Split the work
    into logical blocks; each block is one commit and lists its tests. Skip the file only when the user explicitly says
    to just do a small change.
@@ -134,8 +135,11 @@
 
 ## Subagents and skills
 
-- Use the project skills in `.agents/skills/`: `discuss` for a new task requiring a plan, `tdd` for JVM behavior
-  changes, and `debugging` to investigate a failure before a fix.
+- Set up the shared skills using the [local setup instructions](README.md#shared-agent-skills).
+  Use `discuss` for a new task requiring a plan, `tdd` for JVM behavior changes, and `debugging` to
+  investigate a failure before a fix. Project instructions govern test order and approvals.
+- During debugging, check [Troubleshooting](docs/TROUBLESHOOTING.md) for known environmental failures and add
+  confirmed recurring causes. After three unsuccessful fixes, discuss the evidence and options before trying again.
 - Use independent, read-only subagents for the builder check and the two final reviews described in
   [Review workflow](docs/WORKFLOW_REVIEW.md). Give each a self-contained brief. Subagents can also handle broad
   read-only searches and self-contained web research. Keep implementation and TDD in the main session.
