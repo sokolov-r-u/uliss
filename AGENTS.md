@@ -134,6 +134,7 @@
 
 ## Subagents and skills
 
+- If you cannot locate, access, or read the `SKILL.md` of any skill required for the current task, stop immediately. Tell the maintainer which skill is unavailable and why (or say the cause is unknown), then wait for instructions. Do not continue without the required skill or substitute another one without approval.
 - Use the project skills in `.agents/skills/`: `discuss` for a new task requiring a plan, `tdd` for JVM behavior
   changes, and `debugging` to investigate a failure before a fix.
 - Use independent, read-only subagents for the builder check and the two final reviews described in
