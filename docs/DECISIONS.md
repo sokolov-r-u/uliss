@@ -114,7 +114,8 @@ when adding or superseding an entry.
   on a `BroadcastChannel`, then revokes and clears the shared tokens. Receiving tabs clear their own chat state
   and open `/signed-out` if they were signed in.
 - **Consequences:** Without `BroadcastChannel`, tabs do not get the immediate navigation. Clearing the browser's
-  tokens does not revoke already-issued access tokens at resource servers. They remain valid until expiry.
+  tokens does not revoke already-issued access tokens at resource servers. They remain valid until expiry
+  (15 minutes for the web client).
 - **Source:** task `docs/tasks/2026-10-21-code-review-fixes.md`, block 23.
 
 ## 2026-10-21 — Dependency updates arrive as two monthly Dependabot PRs reviewed by hand
@@ -136,7 +137,7 @@ when adding or superseding an entry.
   version in the catalog and the relevant BOM property in `io.uliss.kotlin-conventions` as a project property,
   so the Boot plugin's BOM import sees it. Track each override and the Boot version that removes it in
   [technical debt](TECH_DEBT.md).
-- **Source:** task `docs/tasks/2026-10-21-image-security-fixes.md`, block 2.
+- **Source:** task `docs/tasks/2026-10-21-image-security-fixes.md`, block 1.
 
 ## 2026-10-21 — base-jre removes the Pebble binary of the Ubuntu base
 
