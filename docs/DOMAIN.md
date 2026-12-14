@@ -23,7 +23,7 @@ for tree and hierarchy invariants. [Planning](planning/ROADMAP.md) covers future
 
 ## Chats and notes
 
-- The first successful Summarize creates the chat's main note. Update adds to that note. The user can instead save
+- The first successful Summarize creates the chat's main note. Update adds new material to that note when there is any. The user can instead save
   the unsummarized messages as a branched note with its own name and placement. The dialog defaults to nesting
   the branch under the main note, and the user can choose another placement.
 - A successful Update or branch advances the shared summary boundary, so messages already saved in a branch are
@@ -48,4 +48,5 @@ in [planning](planning/ROADMAP.md#5-links-between-notes).
 
 ## Registration
 
-Registration requires an invitation. Existing users can invite others.
+Registration is handled on the auth server. Invitation-only registration and user invitations are planned in
+[abuse and cost protection](planning/ROADMAP.md#10-abuse-and-cost-protection).

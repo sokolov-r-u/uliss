@@ -8,7 +8,7 @@ rationale. Module READMEs describe their runtime contracts.
 | Area | Owns |
 | --- | --- |
 | [Web](../module/web/README.md) | React SPA, browser session, chat and note workflows, Sky rendering |
-| [Auth](../module/auth/README.md) | OAuth2/OIDC, sign-in and invitation-based registration, auth schema |
+| [Auth](../module/auth/README.md) | OAuth2/OIDC, sign-in and registration, auth schema |
 | [User service](../module/user/user-app/README.md) | Profiles, onboarding, internal user-info gRPC, user schema |
 | [Note service](../module/note/note-app/README.md) | Chats, summaries, notes, placements, Sky data, retrieval and the note schema |
 | [Security](../module/lib/security/README.md) | Shared resource-server checks, onboarding enforcement and OAuth mediation |
@@ -94,8 +94,9 @@ publish index work with the committed note changes. Failures are recorded with t
 note state. See [the note-service contract](../module/note/note-app/README.md#chat-and-summary-apis).
 
 The selected chat messages are the summary input. Ownership-filtered retrieval can provide related notes as
-secondary context. Note-service owns the `note.rag_chunks` table and performs exact cosine search after filtering
-by user. Spring AI handles splitting and embeddings. A readable note can have indexing work pending.
+untrusted secondary context. Note-service owns the `note.rag_chunks` table and performs exact cosine search after filtering
+by user. A tenant-aware ANN index would need production measurements to justify it. Spring AI handles splitting
+and embeddings. A readable note can have indexing work pending.
 
 The status SSE endpoint reads PostgreSQL immediately and polls an ownership-filtered status projection. It closes
 when the note settles or the stream times out. A READY note stays open during a pending summary update. This lets

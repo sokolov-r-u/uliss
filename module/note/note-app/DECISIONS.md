@@ -272,15 +272,15 @@ when adding or superseding an entry.
 
 - **Context:** task 3 of the constellations epic lets the user pick the constellation of a chat's first summary note
   before generation, which runs asynchronously through the outbox.
-- **Decision:** The optional constellation or parent note is accepted for CREATE and BRANCH. A request to UPDATE the main
-  note does not change placement. The create and branch paths in `NoteSummaryService` apply the choice in the
-  transaction that creates the `GENERATING`
-  note, its `summary_request` and the outbox event. The choice is not carried in the payload or applied on `READY`: the
-  user, not the model, chose the place, the note shows in the branch at once, and branch deletion already handles
-  memberships of notes in any status. A failed generation keeps its place; the next Summarize is CREATE again. A
-  replayed key returns the original note before any check and never changes its place, also when a concurrent
-  duplicate loses the reservation. A missing or foreign constellation rolls the whole request back with
-  `404 CONSTELLATION_NOT_FOUND`, now the code of every placement change, so the client tells it from a missing chat.
+- **Decision:** CREATE and BRANCH accept either a constellation or a parent note. Sending both, or sending
+  either with UPDATE, returns 400. The create and branch paths in `NoteSummaryService` apply the choice in the
+  transaction that creates the `GENERATING` note, its `summary_request` and the outbox event. The user owns
+  this choice, so the note appears in its place immediately and normal branch deletion handles its membership.
+- **Consequences:** A failed generation keeps its place. With no ready main summary, the next request can CREATE
+  again. A failed branch leaves the ready main summary available for another BRANCH or UPDATE. After the facade
+  validates the request and its chat, a replay returns the original note before resolving the current summary
+  or reapplying placement, including when a duplicate loses the reservation. An invalid or foreign constellation
+  rolls back creation with `404 CONSTELLATION_NOT_FOUND`.
 - **Source:** task `docs/tasks/2026-10-19-constellations-summarize.md`, block 1.
 
 ## 2026-10-19 — Sub-notes live where their top note lives; the hierarchy is read whole

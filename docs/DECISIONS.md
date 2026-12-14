@@ -72,7 +72,7 @@ when adding or superseding an entry.
   terminate TLS.
 - **Decision:** The web image serves HTTP by default. Home Compose selects its TLS nginx templates through
   `NGINX_ENVSUBST_TEMPLATE_DIR` and mounts the local CA-issued certificate read-only. The certificate covers
-  `uliss.home` and `auth.uliss.home`. Port 80 redirects to HTTPS. Both template sets share `uliss-app.conf`.
+  `uliss.home` and `auth.uliss.home`. Port 80 redirects to HTTPS except for the health check. Both template sets share `uliss-app.conf`.
   Nginx serves the SPA and proxies browser-facing auth to `auth:9000`; service-to-service traffic uses the
   internal HTTP URL. Compose sets the HTTPS callback and secure auth cookie.
 - **Consequences:** Devices must trust the local CA. Nginx overwrites the forwarded host, protocol and port and
@@ -110,10 +110,11 @@ when adding or superseding an entry.
   HTTP session), so it kept refreshing for up to 90 days; a duplicated tab kept its copied access token for 15 minutes.
 - **Decision:** auth remembers the ID token's `sid` of every authorization (`SessionTrackingAuthorizationService`,
   `auth.authorization_session`, V8) and its end-session handler removes all authorizations of that `sid` before
-  ending the HTTP session. Other browsers of the same user are untouched. The SPA announces the sign-out on a
-  `BroadcastChannel`; other tabs drop their tokens and open `/signed-out` at once.
-- **Consequences:** an access token already issued to another device stays valid
-  until it expires (at most 15 minutes); resource servers do not check revocation.
+  ending the HTTP session. Other browsers of the same user are untouched. The initiating tab announces sign-out
+  on a `BroadcastChannel`, then revokes and clears the shared tokens. Receiving tabs clear their own chat state
+  and open `/signed-out` if they were signed in.
+- **Consequences:** Without `BroadcastChannel`, tabs do not get the immediate navigation. Clearing the browser's
+  tokens does not revoke already-issued access tokens at resource servers. They remain valid until expiry.
 - **Source:** task `docs/tasks/2026-10-21-code-review-fixes.md`, block 23.
 
 ## 2026-10-21 — Dependency updates arrive as two monthly Dependabot PRs reviewed by hand
@@ -132,9 +133,10 @@ when adding or superseding an entry.
 
 - **Context:** An image scan can require patch versions ahead of the current BOM.
 - **Decision:** Prefer the versions managed by Spring Boot. When a security fix must land earlier, set the relevant
-  BOM property in `io.uliss.kotlin-conventions` as a project property, so the Boot plugin's BOM import sees it.
-  Track temporary overrides and their removal condition in [technical debt](TECH_DEBT.md).
-- **Source:** October 2026 image security fixes.
+  version in the catalog and the relevant BOM property in `io.uliss.kotlin-conventions` as a project property,
+  so the Boot plugin's BOM import sees it. Track each override and the Boot version that removes it in
+  [technical debt](TECH_DEBT.md).
+- **Source:** task `docs/tasks/2026-10-21-image-security-fixes.md`, block 2.
 
 ## 2026-10-21 — base-jre removes the Pebble binary of the Ubuntu base
 
@@ -149,7 +151,8 @@ when adding or superseding an entry.
 
 ## 2026-10-21 — Kotlin follows the Spring Boot BOM
 
-- **Context:** A Gradle plugin ahead of the BOM's Kotlin compiler broke the Build Tools API compiler classpath.
+- **Context:** A Kotlin update failed during Build Tools API classpath resolution. The plugin and BOM compiler
+  mismatch was the suspected cause.
 - **Decision:** Keep the Kotlin compiler and plugins aligned with the Spring Boot BOM. Match the protobuf and
   gRPC generators to their managed runtime versions when upgrading Spring Boot. The former Jackson overrides and
   the hardcoded Boot-version guard were removed with the move to Boot 4.2.
@@ -208,7 +211,6 @@ when adding or superseding an entry.
   in their current tools.
 - **Source:** task `docs/tasks/2026-12-03-codex-docs-migration.md` and the
   [earlier workflow decision](https://github.com/sokolov-r-u/uliss/blob/70a67f5dfc19c7c1b48b360f102115d7bd3f4cb0/docs/DECISIONS.md#2026-10-28--spec-driven-discussion-is-a-project-skill-not-spec-kit-or-kiro).
-
 
 ## 2026-12-06 — Enable chat web search independently for a message
 
