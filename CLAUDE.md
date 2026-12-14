@@ -12,3 +12,17 @@
   process, environment-file, content and TDD restrictions. Follow a hook's denial. Its test entry point is
   `.claude/hooks/test/run.sh`. See [Git workflow](docs/WORKFLOW_GIT.md#client-enforcement-during-the-transition)
   for coverage and the Codex handoff. Superpowers remains disabled.
+
+## Agent skills
+
+### Issue tracker
+
+Work is tracked in GitHub Issues for `sokolov-r-u/uliss`. See [issue-tracker.md](docs/agents/issue-tracker.md).
+
+### Triage labels
+
+Use the standard skill labels. See [triage-labels.md](docs/agents/triage-labels.md).
+
+### Domain docs
+
+Uliss uses a single-context glossary with project and module decision logs. See [domain.md](docs/agents/domain.md).
