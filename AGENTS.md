@@ -211,4 +211,4 @@ Obtain explicit per-request permission before crossing the following limits:
 - Stable cross-cutting explanations live in `docs/ARCHITECTURE.md`; deployment commands and topology live in
   `docs/DEPLOYMENT.md`; agreed deferred work lives in `docs/TECH_DEBT.md`; decision logs live in each module's
   `DECISIONS.md` and in `docs/DECISIONS.md` (see Architecture decisions); product milestones live in
-  `docs/ROADMAP.md`; product rules live in [DOMAIN.md](docs/DOMAIN.md), and terminology lives in the [glossary](GLOSSARY.md).
+  `docs/planning/ROADMAP.md`; product rules live in [DOMAIN.md](docs/DOMAIN.md), and terminology lives in the [glossary](GLOSSARY.md).

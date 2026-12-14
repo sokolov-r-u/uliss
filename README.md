@@ -9,7 +9,7 @@ constellations and the Sky.
 - [Glossary](GLOSSARY.md) and [product rules](docs/DOMAIN.md)
 - [Architecture reference](docs/ARCHITECTURE.md) and [project decisions](docs/DECISIONS.md)
 - [Module decisions and engineering skills](docs/agents/domain.md)
-- [Roadmap](docs/ROADMAP.md)
+- [Roadmap](docs/planning/ROADMAP.md)
 
 ## Modules
 

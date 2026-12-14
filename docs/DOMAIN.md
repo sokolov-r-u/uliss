@@ -19,7 +19,7 @@ See the [glossary](../GLOSSARY.md) for terms and [architecture](ARCHITECTURE.md)
 
 The [earlier placement decisions](https://github.com/sokolov-r-u/uliss/blob/70a67f5dfc19c7c1b48b360f102115d7bd3f4cb0/docs/DOMAIN.md#2026-10-18--a-note-lives-in-several-constellations-one-of-them-main)
 record the move from one place to multiple memberships. See the [note-service decisions](../module/note/note-app/DECISIONS.md)
-for tree and hierarchy invariants. [Planning](ROADMAP.md) covers future place suggestions and the Updates feed.
+for tree and hierarchy invariants. [Planning](planning/ROADMAP.md) covers future place suggestions and the Updates feed.
 
 ## Chats and notes
 
@@ -44,7 +44,7 @@ is retained and the next Summarize continues from the saved boundary.
 
 The Sky shows the user, constellations and notes. A star represents a ready note with a title. Its place follows the note hierarchy,
 and the main constellation supplies the primary colour for a placed note. The view shows structural relationships. Links between related notes are tracked
-in [planning](ROADMAP.md#5-links-between-notes).
+in [planning](planning/ROADMAP.md#5-links-between-notes).
 
 ## Registration
 

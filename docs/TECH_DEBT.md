@@ -624,7 +624,7 @@ their recorded results across turns in a chat. Compare it with the existing cont
 Measure follow-up accuracy, repeated searches, prompt size and latency. Before adopting it, check how session
 retention, deletion and compaction would fit Uliss chat ownership and the existing summary boundary.
 
-The [chat working memory task](ROADMAP.md#1-chats-and-notes) tracks a bounded set of note references per chat,
+The [chat working memory task](planning/ROADMAP.md#1-chats-and-notes) tracks a bounded set of note references per chat,
 loads current note content for later turns, and excludes notes already represented in the prompt from new
 search results. Session Memory replays the content returned at the time of the search. Evaluate it as an
 independent improvement to chat continuity.

@@ -57,7 +57,7 @@ panel of a note lists the chats it was written from, and the chat delete dialog 
 A "+" on the Notes screen opens the note editor on an empty note; `POST /note/notes` creates it under an
 `Idempotency-Key`. The Chats screen got the same "+". Existing ready notes can be edited
 ([#47](https://github.com/sokolov-r-u/uliss/pull/47)). Dirty forms guard navigation to a different pathname and warn on
-unload. See the [coverage and follow-up](TECH_DEBT.md#guard-unsaved-note-edits-against-in-app-navigation-web).
+unload. See the [coverage and follow-up](../TECH_DEBT.md#guard-unsaved-note-edits-against-in-app-navigation-web).
 
 ### Chat and note follow-ups
 
@@ -74,7 +74,7 @@ unload. See the [coverage and follow-up](TECH_DEBT.md#guard-unsaved-note-edits-a
 - Bounded public web search is available when the turn owner's `chat-web-search` flag is enabled or the user opts in
   for that message. See [#126](https://github.com/sokolov-r-u/uliss/pull/126),
   [#127](https://github.com/sokolov-r-u/uliss/pull/127), and the
-  [rollout and evaluation follow-up](TECH_DEBT.md#limited-web-search-in-chat-note-service).
+  [rollout and evaluation follow-up](../TECH_DEBT.md#limited-web-search-in-chat-note-service).
 
 ## Before the MVP
 
@@ -87,7 +87,7 @@ unload. See the [coverage and follow-up](TECH_DEBT.md#guard-unsaved-note-edits-a
 
 - Edit a chat message: later messages are removed and the reply is generated again. Design first: edits before the
   summarized boundary, a reply still being generated, deleting versus marking messages, and regeneration of a
-  completed reply. Failed or interrupted replies already support [retry](../module/web/src/chat/ChatPage.test.tsx).
+  completed reply. Failed or interrupted replies already support [retry](../../module/web/src/chat/ChatPage.test.tsx).
 - Start a new chat from a note to expand on its topics; the note is the chat's starting context. Design first: how the
   note reaches the model and where notes produced by that chat are placed (for example, as child notes).
 - Account settings backed by `user-service`.
