@@ -1,7 +1,7 @@
 # Architecture decisions: note-service
 
-Append-only log of architecture decisions. Newest at the end; a reversed decision gets a new entry that names the
-one it replaces. Format: see the repository `AGENTS.md` ("Architecture decisions").
+Current architecture decisions. Follow the [repository decision rules](../../../AGENTS.md#architecture-decisions)
+when adding or superseding an entry.
 
 ## 2026-10-14 — Outbox claims are fenced by a lease id
 
@@ -45,7 +45,6 @@ one it replaces. Format: see the repository `AGENTS.md` ("Architecture decisions
   provider retry less; embedding calls (indexing, RAG search) time out after 30 s. A worker past its lease is not
   interrupted (`docs/TECH_DEBT.md`).
 - **Source:** `docs/tasks/2026-10-15-review-fixes.md`.
-
 
 ## 2026-10-15 — Summarize requests carry a status; one in flight per chat
 
@@ -273,8 +272,9 @@ one it replaces. Format: see the repository `AGENTS.md` ("Architecture decisions
 
 - **Context:** task 3 of the constellations epic lets the user pick the constellation of a chat's first summary note
   before generation, which runs asynchronously through the outbox.
-- **Decision:** `SummarizeRequest.constellationId` (CREATE only, `400` with UPDATE) is applied by
-  `NoteService.requestChatSummary` through `NotePlacementService.add`, in the transaction that creates the `GENERATING`
+- **Decision:** The optional constellation or parent note is accepted for CREATE and BRANCH. A request to UPDATE the main
+  note does not change placement. The create and branch paths in `NoteSummaryService` apply the choice in the
+  transaction that creates the `GENERATING`
   note, its `summary_request` and the outbox event. The choice is not carried in the payload or applied on `READY`: the
   user, not the model, chose the place, the note shows in the branch at once, and branch deletion already handles
   memberships of notes in any status. A failed generation keeps its place; the next Summarize is CREATE again. A
@@ -761,7 +761,6 @@ one it replaces. Format: see the repository `AGENTS.md` ("Architecture decisions
   refresh waits: one queued by newer rules has not been tried yet.
 - **Source:** task `docs/tasks/2026-11-03-user-profile-rules.md`, code review.
 
-
 ## 2026-11-03 — Chat and note lists are keyset pages by last change
 
 - **Context:** `GET /chats` and `GET /notes` returned every row; notes were ordered by creation, so an edited note
@@ -1080,6 +1079,7 @@ one it replaces. Format: see the repository `AGENTS.md` ("Architecture decisions
 
 ## 2026-12-04 — Isolate public web search within a chat attempt
 
+- **Availability:** See the [project decision](../../../docs/DECISIONS.md#2026-12-06--enable-chat-web-search-independently-for-a-message).
 - **Decision:** Expose `searchWeb` as a local chat tool with one external search per attempt. Send the public
   phrase to a dedicated Responses model with OpenAI's hosted search, a 15-second timeout and no SDK retries.
   Keep the main model's settings. Resolve numbered Markdown citations on the server from the tool's URL annotations.
@@ -1104,13 +1104,6 @@ one it replaces. Format: see the repository `AGENTS.md` ("Architecture decisions
   requests as assistant history. The main conversation and its tool loop continue to use Spring AI.
 - **Source:** Task `2026-12-04-chat-web-search.md`.
 
-## 2026-12-04 — Make external chat search opt-in
-
-- **Decision:** Evaluate `chat-web-search` with the turn owner's ID once per generation attempt, defaulting to off.
-  Add the web tool and its instructions only when enabled. The flag is server-side.
-- **Consequences:** Disabling the flag stops new attempts from making metered web calls while leaving notes search
-  and previously retrieved evidence available.
-- **Source:** Task `2026-12-04-chat-web-search.md`.
 
 ## 2026-12-04 — Keep source URLs in the original cited reply
 

@@ -1,7 +1,7 @@
 # Architecture decisions: web
 
-Append-only log of architecture decisions. Newest at the end; a reversed decision gets a new entry that names the
-one it replaces. Format: see the repository `AGENTS.md` ("Architecture decisions").
+Current architecture decisions. Follow the [repository decision rules](../../AGENTS.md#architecture-decisions)
+when adding or superseding an entry.
 
 ## 2026-10-15 — A status stream that ends early is reconnected
 
@@ -423,7 +423,7 @@ one it replaces. Format: see the repository `AGENTS.md` ("Architecture decisions
   "tokens stay in `sessionStorage` until a BFF change" invariant.
 - **Decision:** access and refresh tokens live in `localStorage`. Refresh tokens rotate and a reused one revokes the
   whole authorization, so a refresh runs under the `uliss.token-refresh` Web Lock and re-reads the store inside it;
-  without Web Locks only the per-tab single flight remains (the auth server accepts one repeat within its grace).
+  a localStorage lease coordinates tabs without Web Locks.
   Rotated tokens are stored by compare-and-set on the refresh token (`replaceTokens`); sign-out and the code exchange
   take no lock. A forced refresh (new claims after onboarding) always refreshes under the lock. Refresh times out after
   15 seconds. Chat drafts and pending turns stay per tab in `sessionStorage`, marked with the tab's user; another
@@ -449,7 +449,7 @@ one it replaces. Format: see the repository `AGENTS.md` ("Architecture decisions
 
 ## 2026-11-20 — Refresh lease in localStorage without Web Locks
 
-- **Context:** replaces "without Web Locks only the per-tab single flight remains" from the first entry above. Two tabs
+- **Context:** per-tab single flight alone was insufficient. Two tabs
   refreshing with the same token both succeed on the auth server (the second as a retry within its grace), but the
   compare-and-set keeps the first tab's token, which the second refresh already rotated: the next refresh after the
   grace is taken for reuse and ends the session. Found by the Codex review of PR #119.

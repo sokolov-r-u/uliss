@@ -1,7 +1,7 @@
 # Architecture decisions: cross-module
 
-Append-only log of architecture decisions. Newest at the end; a reversed decision gets a new entry that names the
-one it replaces. Format: see the repository `AGENTS.md` ("Architecture decisions").
+Current architecture decisions. Follow the [repository decision rules](../AGENTS.md#architecture-decisions)
+when adding or superseding an entry.
 
 ## 2026-10-15 — Decision logs live next to the code
 
@@ -51,7 +51,6 @@ one it replaces. Format: see the repository `AGENTS.md` ("Architecture decisions
   gRPC as well. No TLS yet.
 - **Source:** `docs/tasks/2026-10-16-review-remaining-fixes.md`.
 
-
 ## 2026-10-16 — Services refuse users until blocking onboarding is done
 
 - **Context:** only the SPA enforced blocking onboarding steps; when loading the steps failed it let the user in, and
@@ -69,46 +68,18 @@ one it replaces. Format: see the repository `AGENTS.md` ("Architecture decisions
 
 ## 2026-10-18 — Home deployment serves uliss.home over HTTPS from a local CA
 
-- **Context:** dictation needs a secure context; the compose stack served only `http://uliss.home`, so the microphone
-  was unavailable on phones and tablets over the VPN.
-- **Decision:** the compose `web` nginx terminates TLS for `uliss.home` with a certificate issued by a local `mkcert`
-  root CA (`infra/tls/generate-certs.sh`, files in gitignored `infra/volumes/tls`, mounted read-only — never in the
-  image or git). `:80` and any other Host redirect to `https://uliss.home`; no HSTS. Compose overrides
-  `FRONTEND_URL`, the auth callback and `AUTH_SECURE_COOKIE` for HTTPS; `infra/.env` and host-based `bootRun` stay on
-  HTTP. `auth` stays on `http://auth.uliss.home:9000` (reached only by navigation, so no mixed content). Devices trust
-  the CA root once; renewals need nothing on them.
-- **Consequences:** the `web` image no longer serves plain HTTP and needs the mounted certificate, so the minikube
-  path would have to provide it too (not the deployment target). HTTPS for `auth` and an edge proxy remain in
-  `docs/TECH_DEBT.md` / ROADMAP item 11.
-- **Source:** `docs/tasks/2026-10-18-home-https.md`.
-
-## 2026-10-18 — auth.uliss.home is served over HTTPS through the web nginx
-
-- **Replaces:** the "`auth` stays on `http://auth.uliss.home:9000`" part of "Home deployment serves uliss.home over
-  HTTPS from a local CA" (2026-10-18).
-- **Decision:** the compose `web` nginx also terminates TLS for `auth.uliss.home` (same mkcert certificate, extra SAN)
-  and proxies to `auth:9000`, overwriting `X-Forwarded-Proto/Host/Port` and clearing `Forwarded`/`X-Forwarded-Prefix`.
-  `auth` uses `server.forward-headers-strategy: framework` (testable with MockMvc) and sets its session cookie Secure
-  from `AUTH_SECURE_COOKIE`, because the forwarded-header filter does not reach Tomcat's session cookie. Compose sets
-  `AUTH_PUBLIC_URL=https://auth.uliss.home` and `AUTH_INTERNAL_URL=http://auth:9000`, drops the `auth.uliss.home`
-  network alias and publishes `:9000` on loopback only.
-- **Consequences:** `auth` trusts forwarded headers from any client that reaches it directly, so `:9000` must stay
-  unreachable from other machines. The issuer changes, so tokens issued under the old one are rejected until refreshed.
-  The VPN tunnel and ufw no longer need `:9000`.
-- **Source:** `docs/tasks/2026-10-18-home-https.md`.
-
-## 2026-10-18 — The web image serves HTTP by default; compose opts into TLS
-
-- **Replaces:** the consequence "the `web` image no longer serves plain HTTP" of "Home deployment serves uliss.home
-  over HTTPS from a local CA" (2026-10-18).
-- **Context:** the minikube example mounts no certificate and routes the Ingress to `web:80`, so a TLS-only image
-  failed to start there.
-- **Decision:** the image ships two nginx template sets — `module/web/nginx/http` (default, `/etc/nginx/templates`)
-  and `module/web/nginx/tls` (`/etc/nginx/templates-tls`) — sharing `module/web/nginx/uliss-app.conf`. Compose selects
-  TLS with the nginx image's `NGINX_ENVSUBST_TEMPLATE_DIR`; under k8s TLS would belong to the Ingress.
-- **Consequences:** SPA and `/user`/`/note` routing changes go into `uliss-app.conf` once; host-level changes (redirects,
-  auth proxy) may need both variants.
-- **Source:** `docs/tasks/2026-10-18-home-https.md`.
+- **Context:** Dictation requires a secure browser context. The same image also runs behind an Ingress that can
+  terminate TLS.
+- **Decision:** The web image serves HTTP by default. Home Compose selects its TLS nginx templates through
+  `NGINX_ENVSUBST_TEMPLATE_DIR` and mounts the local CA-issued certificate read-only. The certificate covers
+  `uliss.home` and `auth.uliss.home`. Port 80 redirects to HTTPS. Both template sets share `uliss-app.conf`.
+  Nginx serves the SPA and proxies browser-facing auth to `auth:9000`; service-to-service traffic uses the
+  internal HTTP URL. Compose sets the HTTPS callback and secure auth cookie.
+- **Consequences:** Devices must trust the local CA. Nginx overwrites the forwarded host, protocol and port and
+  clears `Forwarded` and `X-Forwarded-Prefix`. Auth uses Spring's forwarded-header handling and trusts its proxy,
+  so direct access to auth stays on loopback. Home Compose uses no HSTS. Configuration and certificate renewal
+  are documented in [deployment](DEPLOYMENT.md#https-for-the-home-deployment).
+- **Source:** [Earlier deployment decisions](https://github.com/sokolov-r-u/uliss/blob/70a67f5dfc19c7c1b48b360f102115d7bd3f4cb0/docs/DECISIONS.md#2026-10-18--home-deployment-serves-ulisshome-over-https-from-a-local-ca).
 
 ## 2026-10-21 — Signing out ends the auth server session through OIDC end-session
 
@@ -134,14 +105,14 @@ one it replaces. Format: see the repository `AGENTS.md` ("Architecture decisions
 
 ## 2026-10-21 — Signing out in one tab signs out the whole browser
 
-- **Context:** every tab keeps its own tokens in `sessionStorage`. A tab that signed in silently through the auth
+- **Context:** before tokens were shared in `localStorage`, a tab that signed in silently through the auth
   server session has its own authorization, which end-session left alone (Spring Authorization Server only ends the
   HTTP session), so it kept refreshing for up to 90 days; a duplicated tab kept its copied access token for 15 minutes.
 - **Decision:** auth remembers the ID token's `sid` of every authorization (`SessionTrackingAuthorizationService`,
   `auth.authorization_session`, V8) and its end-session handler removes all authorizations of that `sid` before
   ending the HTTP session. Other browsers of the same user are untouched. The SPA announces the sign-out on a
   `BroadcastChannel`; other tabs drop their tokens and open `/signed-out` at once.
-- **Consequences:** an access token already issued to another device or a tab without `BroadcastChannel` stays valid
+- **Consequences:** an access token already issued to another device stays valid
   until it expires (at most 15 minutes); resource servers do not check revocation.
 - **Source:** task `docs/tasks/2026-10-21-code-review-fixes.md`, block 23.
 
@@ -159,14 +130,11 @@ one it replaces. Format: see the repository `AGENTS.md` ("Architecture decisions
 
 ## 2026-10-21 — Security patches ahead of Spring Boot override BOM properties
 
-- **Context:** a patched Tomcat or Jackson can be out weeks before the Boot release that manages it, while
-  `scan-images` fails on the published images.
-- **Decision:** such a version goes to `gradle/libs.versions.toml` and `io.uliss.kotlin-conventions` sets the matching
-  Boot BOM property as a project property (`extra["tomcat.version"]`). `mavenBom { bomProperty(...) }` does not work
-  here: the Spring Boot plugin re-imports the BOM without it. Every override is listed in `docs/TECH_DEBT.md` with the
-  Boot version that removes it.
-- **Consequences:** one place for all modules; an override left behind pins the library below later BOM patches.
-- **Source:** task `docs/tasks/2026-10-21-image-security-fixes.md`, block 1.
+- **Context:** An image scan can require patch versions ahead of the current BOM.
+- **Decision:** Prefer the versions managed by Spring Boot. When a security fix must land earlier, set the relevant
+  BOM property in `io.uliss.kotlin-conventions` as a project property, so the Boot plugin's BOM import sees it.
+  Track temporary overrides and their removal condition in [technical debt](TECH_DEBT.md).
+- **Source:** October 2026 image security fixes.
 
 ## 2026-10-21 — base-jre removes the Pebble binary of the Ubuntu base
 
@@ -181,14 +149,11 @@ one it replaces. Format: see the repository `AGENTS.md` ("Architecture decisions
 
 ## 2026-10-21 — Kotlin follows the Spring Boot BOM
 
-- **Context:** Dependabot's Kotlin 2.4 update failed every `compileKotlin` with `getPluginClasspaths() is null`.
-  Likely cause (not verified): `io.spring.dependency-management` applies the BOM's `kotlin.version` (2.3.21 in Boot
-  4.1.1) to every configuration, including the Build Tools API classpath, so KGP 2.4 runs a 2.3 compiler.
-- **Decision:** `kotlin` in `gradle/libs.versions.toml` equals `kotlin.version` of the Spring Boot BOM and changes only
-  together with Spring Boot. Kotlin 2.4 waits for a stable Boot that manages it (expected 4.2). The Boot version check
-  in `io.uliss.kotlin-conventions` reminds of it; `.github/dependabot.yml` is unchanged and its Kotlin updates are
-  reverted in the monthly review.
-- **Source:** task `docs/tasks/2026-10-21-dependency-majors.md`, block 2.
+- **Context:** A Gradle plugin ahead of the BOM's Kotlin compiler broke the Build Tools API compiler classpath.
+- **Decision:** Keep the Kotlin compiler and plugins aligned with the Spring Boot BOM. Match the protobuf and
+  gRPC generators to their managed runtime versions when upgrading Spring Boot. The former Jackson overrides and
+  the hardcoded Boot-version guard were removed with the move to Boot 4.2.
+- **Source:** [Earlier dependency decisions](https://github.com/sokolov-r-u/uliss/blob/70a67f5dfc19c7c1b48b360f102115d7bd3f4cb0/docs/DECISIONS.md#2026-10-21--kotlin-follows-the-spring-boot-bom) and Dependabot PR #121.
 
 ## 2026-10-28 — Claude Code rules without exceptions are hooks; project skills replace Superpowers
 
@@ -205,18 +170,6 @@ one it replaces. Format: see the repository `AGENTS.md` ("Architecture decisions
 - **Consequences:** a hook can block a legitimate call; the fix is to change the hook with its tests, not to work
   around it. Env files are off limits to the agent. Personal permissions stay in `settings.local.json`.
 - **Source:** task `docs/tasks/2026-10-28-claude-tooling.md`, blocks 1–5.
-
-## 2026-10-28 — Spec-driven discussion is a project skill, not Spec Kit or Kiro
-
-- **Context:** with Superpowers disabled, the discussion step lost `brainstorming`; the user wants every task to
-  surface architecture problems and trade-offs, not only how to build it.
-- **Decision:** the `discuss` skill drives the Discussion and Plan steps: questions after reading the code, a
-  checklist (errors, data, contracts, transactions, security, performance, observability, scope), architecture
-  forks with two or three options and their trade-offs, EARS acceptance criteria, and a `builder-check` agent that
-  reads the task file before «го». GitHub Spec Kit was rejected for its own `specs/` tree and a `constitution.md`
-  duplicating CLAUDE.md; Kiro's three files per task for their weight. `docs/TASK_TEMPLATE.md` gains «Архитектурные
-  варианты».
-- **Source:** task `docs/tasks/2026-10-28-claude-tooling.md`, block 6.
 
 ## 2026-11-01 — Claude may pull and merge on task branches
 
@@ -248,37 +201,30 @@ one it replaces. Format: see the repository `AGENTS.md` ("Architecture decisions
 
 - **Context:** Uliss is moving from Claude Code to Codex while keeping Claude Code available during the transition.
 - **Decision:** Root and module `AGENTS.md` files own shared instructions. Claude Code imports them from its
-  `CLAUDE.md` files and keeps its client-specific tooling. `.agents/skills/` owns discussion, JVM TDD and debugging.
-  The independent review briefs live in `docs/WORKFLOW_REVIEW.md`.
+  `CLAUDE.md` files and keeps its client-specific tooling. Use the root instructions for discussion, task files and
+  TDD, and the [review workflow](WORKFLOW_REVIEW.md) for independent review briefs.
 - **Consequences:** Existing Claude Code settings and hooks continue to apply there. Matching automatic guard
   coverage in Codex is a separate migration step. The design prototype and artifact publishing channels stay
   in their current tools.
-- **Source:** task `docs/tasks/2026-12-03-codex-docs-migration.md`.
+- **Source:** task `docs/tasks/2026-12-03-codex-docs-migration.md` and the
+  [earlier workflow decision](https://github.com/sokolov-r-u/uliss/blob/70a67f5dfc19c7c1b48b360f102115d7bd3f4cb0/docs/DECISIONS.md#2026-10-28--spec-driven-discussion-is-a-project-skill-not-spec-kit-or-kiro).
 
-## 2026-12-03 — Spring Boot 4.2 manages Jackson without overrides
-
-- **Context:** The reviewed Boot 4.1.2 catalog pinned Jackson 3.1.8 and 2.21.8. Boot 4.2.0 manages both versions and
-  manages Kotlin 2.4.21, so the October dependency deferrals are resolved.
-- **Decision:** Remove the Jackson overrides and the hardcoded Boot-version guard from the October 21 decisions.
-  Keep the Kotlin compiler and plugins aligned with the BOM, and match the protobuf and gRPC generators to
-  their managed runtime versions when upgrading Spring Boot.
-- **Source:** Dependabot PR #121, task `docs/tasks/2026-12-03-dependabot-december.md`.
-
-## 2026-12-06 — Opt in to web search for each chat turn
-
-- **Context**: Refines the note service decision of 2026-12-04, “Make external chat search opt-in.”
-- **Decision**: The chat composer opts in per send. The note service stores the requested choice on the owned
-  turn and binds it to the request fingerprint. It checks the owner's feature flag on each opted-in
-  generation attempt, including explicit retries and lease recovery. The model decides whether to call the tool.
-- **Consequences**: Old clients and existing turns default to search off. The user feature API exposes the
-  flag for presentation, and the note service enforces it independently.
-- **Source**: Task `2026-12-06-chat-web-search-per-message.md`.
 
 ## 2026-12-06 — Enable chat web search independently for a message
 
-- **Context:** This supersedes the flag gating in “Opt in to web search for each chat turn” and
-  the note-service decision “Make external chat search opt-in.”
-- **Decision:** Expose the web tool when the persisted per-message request is true or the turn owner's
-  `chat-web-search` flag is true. The chat composer always offers the per-message choice.
-- **Consequences:** With the flag off, only explicitly selected turns can use the tool. A retry reuses the saved choice.
-- **Source:** PR #127 and `docs/tasks/2026-12-06-chat-web-search-availability.md`.
+- **Decision:** The chat composer always offers the per-message choice. Note-service saves the choice on the
+  owned turn and binds it to the request fingerprint. On each generation attempt, including retry and lease
+  recovery, it offers the tool if the saved choice or the owner's `chat-web-search` flag is true. The model
+  decides whether to call the tool.
+- **Consequences:** Existing turns and older clients default the per-message choice to off. With the flag off,
+  only explicitly selected turns can use the tool. A retry reuses the saved choice. Notes search and stored
+  web evidence remain available independently of tool availability.
+- **Source:** PR #127 and [prior flag gating](https://github.com/sokolov-r-u/uliss/blob/70a67f5dfc19c7c1b48b360f102115d7bd3f4cb0/docs/DECISIONS.md#2026-12-06--opt-in-to-web-search-for-each-chat-turn).
+
+## 2026-12-14 — Documentation presents current decisions
+
+- **Context:** Readers had to reconstruct current rules from a sequence of replacements.
+- **Decision:** Use one glossary and separate product rules, an architecture reference, and project and module
+  decision logs. Consolidate partial replacements and keep superseded text in Git history, linking to pinned
+  revisions when useful.
+- **Source:** [Issue #144](https://github.com/sokolov-r-u/uliss/issues/144).

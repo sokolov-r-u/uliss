@@ -1,79 +1,51 @@
-# Domain decisions
+# Product rules
 
-Product and domain rules: what the core concepts mean and how they relate. Architecture decisions live in
-`DECISIONS.md` files; the order of work lives in `ROADMAP.md`.
+See the [glossary](../GLOSSARY.md) for terms and [architecture](ARCHITECTURE.md) for implementation boundaries.
 
-Append only. A changed or reversed decision gets a new entry that names the one it replaces; old entries stay.
+## Places and notes
 
-## 2026-10-16 — Constellations form a tree of places for notes
+- The user's constellations form a tree of arbitrary depth. A root constellation supplies the hue for its
+  descendants, which can choose a lightness step.
+- A top-level note may be unplaced or belong to one or more constellations, with exactly one main constellation
+  when placed. Memberships can be on different lines of the tree. A note cannot belong to both an ancestor
+  constellation and one of its descendants.
+- A sub-note belongs to a parent note and inherits its placement from the top note of that hierarchy. It has no
+  constellation memberships of its own.
+- The user can choose a place when creating a note from a chat or leave it unplaced, and can manage placement
+  from the note. Adding a membership on the same line of the tree replaces the existing membership on that line.
+- Deleting a constellation branch preserves its notes. Notes with remaining memberships stay there, with a new
+  main constellation selected if necessary. Notes placed only in the deleted branch can move to a chosen
+  constellation outside it or become unplaced.
 
-**Decision:** The user is the centre. Root constellations (Music, Films, Games) grow from the user and can have
-sub-constellations at any depth (Music › Rock › Glam rock). Every note has exactly one parent, which is either a
-constellation or another note (David Bowie › The Man Who Sold the World). One chat can produce several notes.
+The [earlier placement decisions](https://github.com/sokolov-r-u/uliss/blob/70a67f5dfc19c7c1b48b360f102115d7bd3f4cb0/docs/DOMAIN.md#2026-10-18--a-note-lives-in-several-constellations-one-of-them-main)
+record the move from one place to multiple memberships. See the [note-service decisions](../module/note/note-app/DECISIONS.md)
+for tree and hierarchy invariants. [Planning](ROADMAP.md) covers future place suggestions and the Updates feed.
 
-**Consequences:** A note in several constellations at once (multi-tagging) is planned after the MVP; the data model
-must not preclude it.
+## Chats and notes
 
-## 2026-10-16 — The user chooses the place, the system proposes refinements
+- The first successful Summarize creates the chat's main note. Update adds to that note. The user can instead save
+  the unsummarized messages as a branched note with its own name and placement. The dialog defaults to nesting
+  the branch under the main note, and the user can choose another placement.
+- A successful Update or branch advances the shared summary boundary, so messages already saved in a branch are
+  excluded from the next ordinary Update. A branch keeps its own identity even if it is moved out of the main
+  note's hierarchy. Deleting the main note clears the boundary, and the next Summarize starts from the whole chat.
+- After the first summary, assistant context includes the chat's saved notes with the user's current edits,
+  recent assistant replies from before the boundary, and messages after it. Without a main summary, the assistant
+  reads the unsummarized conversation within its context limits. Related-note retrieval excludes the chat's own notes.
 
-**Decision:** The user picks the parent before Summarize. The system then checks the choice and may propose a more
-precise place or, after the MVP, an additional constellation. Proposals reach the user through Updates; the user
-accepts or rejects them.
+### Unsaved chat messages
 
-## 2026-10-16 — The sky shows notes, not thoughts
+The unsummarized part of a chat has a configurable size limit. By default the UI suggests Summarize at
+40,000 characters, and a new message that would take a non-empty tail past 60,000 characters is refused.
+The unsent text is kept. Long summaries process the chat in chunks. If a later chunk fails, the saved work
+is retained and the next Summarize continues from the saved boundary.
 
-**Decision:** Stars in the sky are notes. Edges show the constellation tree and links between notes; a note may have no
-links. A note can contain more than one thought; thoughts are not drawn in the sky and serve as material for links.
+## Sky
 
-## 2026-10-16 — Updates carry notices and proposals
+The Sky shows the user, constellations and notes. A star represents a ready note with a title. Its place follows the note hierarchy,
+and the main constellation supplies the primary colour for a placed note. The view shows structural relationships. Links between related notes are tracked
+in [planning](ROADMAP.md#5-links-between-notes).
 
-**Decision:** Updates is one feed with two kinds of entries: notices for the user (account and background-work
-outcomes) and system proposals to review.
+## Registration
 
-## 2026-10-16 — Registration by invitation
-
-**Decision:** The MVP is a closed beta reachable from the public internet. Registration requires an invitation;
-existing users can invite others.
-
-## 2026-10-18 — A note lives in several constellations, one of them main
-
-**Context:** replaces the tree and place-choice entries of 2026-10-16 ("Constellations form a tree of places for notes",
-"The user chooses the place, the system proposes refinements") where they say a note has exactly one parent and that
-the place is always picked.
-
-**Decision:** Root constellations grow from the user and have sub-constellations at any depth. Colour belongs to a root;
-sub-constellations take the root's hue and choose a lightness step. A note lives in one or more constellations, exactly
-one of them main, or under a parent note, never both; a sub-note lives where its parent lives. A note without a place is
-valid. The user picks a place before the first Summarize or skips it, and adds or changes constellations in the note's
-panel. Deleting a constellation never deletes notes.
-
-**Consequences:** the sky colours a star by its main constellation. System proposals of a place stay as decided on
-2026-10-16.
-
-## 2026-11-12 — A chat has a main note and notes branched from it
-
-**Decision:** The first Summarize of a chat creates its main note; every later Update adds to that note. Instead of
-updating, the user may save the messages since the last summary as a separate note with its own name and place, by
-default a sub-note of the main note. Such a note never takes the main note's role. Each message is saved once: what
-went into a separate note is not offered to the main note again. When the main note is deleted, the next Summarize
-creates a new main note from the whole chat.
-
-## 2026-11-17 — A summarized chat continues from its notes
-
-**Decision:** Once a chat has its main note, the assistant no longer rereads the whole conversation. It gets the
-chat's notes (the main note and the notes branched from it, as they are now, with the user's edits), its own last
-few messages before the summary, and everything said since. Notes hold only the user's thoughts, so those last
-messages keep the assistant's latest replies in view. Until the first summary, or after the main note is deleted,
-the assistant reads the whole chat. Searching the user's notes from a chat never returns that chat's own notes.
-
-**Source:** `docs/tasks/2026-11-17-chat-context-summary.md`.
-
-## 2026-11-18 — A long unsaved part of a chat asks for a Summarize
-
-**Decision:** What the chat said since its last summary is limited. Past about 40 000 characters the chat suggests
-saving it to a note; past about 60 000 it takes no new message until the user summarizes, keeping the unsent text for
-later. A summary never loses the user's messages: when there is more than one model call can read well (after the
-main note was deleted, or in an old long chat), Uliss writes the note piece by piece, the first piece creating it and
-the next ones adding to it.
-
-**Source:** `docs/tasks/2026-11-17-chat-tail-limit.md`.
+Registration requires an invitation. Existing users can invite others.

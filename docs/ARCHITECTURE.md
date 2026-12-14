@@ -1,8 +1,35 @@
 # Architecture reference
 
-Deeper rationale behind build/config mechanisms that only matters when touching those mechanisms
-themselves — not needed for day-to-day feature work. Cross-cutting agent rules are in
-[AGENTS.md](../AGENTS.md); read those first.
+See [product rules](DOMAIN.md) for user-facing behavior and [project decisions](DECISIONS.md) for cross-module
+rationale. Module READMEs describe their runtime contracts.
+
+## Module boundaries
+
+| Area | Owns |
+| --- | --- |
+| [Web](../module/web/README.md) | React SPA, browser session, chat and note workflows, Sky rendering |
+| [Auth](../module/auth/README.md) | OAuth2/OIDC, sign-in and invitation-based registration, auth schema |
+| [User service](../module/user/user-app/README.md) | Profiles, onboarding, internal user-info gRPC, user schema |
+| [Note service](../module/note/note-app/README.md) | Chats, summaries, notes, placements, Sky data, retrieval and the note schema |
+| [Security](../module/lib/security/README.md) | Shared resource-server checks, onboarding enforcement and OAuth mediation |
+| [Design system](../module/lib/uliss-design-system/README.md) | Shared visual tokens, React components and auth assets |
+
+Other shared libraries provide database infrastructure, errors, logging, monitoring, validation and feature flags.
+The [Gradle settings](../settings.gradle.kts) give the full module mapping.
+
+## Browser and service requests
+
+The SPA calls same-origin routes. Nginx or the development proxy directs `/user` and `/note` traffic to the
+owning services. The OAuth mediator talks to auth while auth fetches profile and onboarding data from user-service
+through the internal gRPC contract. User and note endpoints validate the access token and enforce blocking
+onboarding. Each executable service owns its schema. See [deployment](DEPLOYMENT.md) for routing and topology.
+
+## Chat turns
+
+Note-service persists chat messages and turn state, assembles the current chat context, and streams reply events to
+the browser. The browser can recover from a disconnect using the stored turn and message state. The assistant can
+retrieve related notes within the user's scope and use public web search when enabled for the attempt. See
+[chat and summary APIs](../module/note/note-app/README.md#chat-and-summary-apis) for the request and retry contracts.
 
 ## JaCoCo merging (`jacocoRootReport`)
 
@@ -59,25 +86,18 @@ Libraries self-configure and are picked up by applications without explicit bean
 
 ## Note summary and RAG pipeline
 
-Chat summarization is asynchronous. The request transaction stores a `GENERATING` note, its chat
-link, and `NOTE_SUMMARY_REQUESTED` in the note-service-owned outbox, then returns `202 Accepted`.
-The outbox processor claims work in short transactions with `FOR UPDATE SKIP LOCKED`; embedding,
-retrieval, and LLM calls run without a surrounding database transaction. Completion stores the
-summary and `NOTE_INDEX_REQUESTED` atomically. Terminal retry exhaustion stores both the failed
-outbox state and `NoteStatus.FAILED` atomically.
+Chat summarization is asynchronous. CREATE and BRANCH reserve a `GENERATING` note with a chat link, a summary
+request and an outbox event. UPDATE reserves work for the existing main note. Requests capture the message boundary
+so later messages do not change the in-flight input. Workers claim events using short transactions with
+`FOR UPDATE SKIP LOCKED`, perform embedding, retrieval and model calls outside a surrounding transaction, and
+publish index work with the committed note changes. Failures are recorded with the corresponding request or
+note state. See [the note-service contract](../module/note/note-app/README.md#chat-and-summary-apis).
 
-The current chat remains the authoritative summary input. OpenAI embeddings retrieve related prior
-notes as untrusted secondary context for terminology and continuity; the configured chat model
-produces the final summary. The captured `throughMessageId` makes the input stable even if the user continues the chat
-after requesting a summary.
+The selected chat messages are the summary input. Ownership-filtered retrieval can provide related notes as
+secondary context. Note-service owns the `note.rag_chunks` table and performs exact cosine search after filtering
+by user. Spring AI handles splitting and embeddings. A readable note can have indexing work pending.
 
-RAG persistence is domain-owned rather than Spring AI `VectorStore` storage. `note.rag_chunks`
-stores `user_id` and `note_id` as relational columns, and every similarity query requires the
-authenticated user ID. Spring AI remains responsible for token splitting, batching, embedding, and
-chat-model calls. Exact cosine search follows the mandatory user filter; no global ANN index is
-used until production measurements justify a tenant-aware indexing strategy.
-
-Persisted note state is the source of truth. The status SSE endpoint immediately reads PostgreSQL,
-polls only the ownership-filtered note, emits changes, and closes on `READY` or `FAILED`. This makes
-reconnects and multiple service instances correct without in-memory coordination; the linear
-per-connection polling cost and future alternatives are documented in `TECH_DEBT.md`.
+The status SSE endpoint reads PostgreSQL immediately and polls an ownership-filtered status projection. It closes
+when the note settles or the stream times out. A READY note stays open during a pending summary update. This lets
+the client reconnect to any instance without a shared in-memory event stream. See
+[status delivery](../module/note/note-app/README.md#note-api-and-status-delivery) and [technical debt](TECH_DEBT.md).
