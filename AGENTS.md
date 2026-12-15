@@ -53,7 +53,11 @@
 - Every decision that matters for the architecture or for understanding the project — agreed in discussion or taken
   by the agent during autonomous work — is appended to the end of the owning module's `DECISIONS.md`. Decisions that span
   several modules go to `docs/DECISIONS.md`. Create the module file on its first decision.
-- Append only. A changed or reversed decision gets a new entry that names the one it replaces; old entries stay.
+- Keep each log current. When a decision changes, consolidate the active rule and preserve any conditions and
+  rationale that still apply. Remove fully superseded text from the active log. Link to a pinned Git revision where
+  the earlier text helps explain the decision.
+- See [domain documentation for engineering skills](docs/agents/domain.md) for the glossary, product rules and
+  the decision logs used as ADRs.
 - Entry: `## YYYY-MM-DD — <title>`, then **Context** (when not obvious), **Decision**, **Consequences** (when any), and
   **Source** (commits and/or the task file). English, concise.
 - Commit the entry with the code that implements the decision. Skip routine choices that the code already makes
@@ -207,4 +211,4 @@ Obtain explicit per-request permission before crossing the following limits:
 - Stable cross-cutting explanations live in `docs/ARCHITECTURE.md`; deployment commands and topology live in
   `docs/DEPLOYMENT.md`; agreed deferred work lives in `docs/TECH_DEBT.md`; decision logs live in each module's
   `DECISIONS.md` and in `docs/DECISIONS.md` (see Architecture decisions); product milestones live in
-  `docs/ROADMAP.md`; domain decisions (constellations, sky, updates) live in `docs/DOMAIN.md`.
+  `docs/planning/ROADMAP.md`; product rules live in [DOMAIN.md](docs/DOMAIN.md), and terminology lives in the [glossary](GLOSSARY.md).

@@ -1,5 +1,8 @@
 # feature-flags decisions
 
+Current architecture decisions. Follow the [repository decision rules](../../../AGENTS.md#architecture-decisions)
+when adding or superseding an entry.
+
 ## 2026-11-01 — flagd file provider in an isolated OpenFeature API
 
 **Decision:** Each Spring context creates its own `OpenFeatureAPI.createIsolated()` with the flagd provider in `FILE`

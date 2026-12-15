@@ -1,8 +1,15 @@
 # Uliss
 
 Uliss is a multi-module Kotlin/Spring Boot application with a React frontend. It currently provides an OAuth2
-authorization server, user onboarding, persistent AI chat, and a shared design system; notes and retrieval-augmented
-generation are partially scaffolded.
+authorization server, user onboarding, persistent AI chat, notes with asynchronous summaries, per-user retrieval,
+constellations and the Sky.
+
+## Documentation
+
+- [Glossary](GLOSSARY.md) and [product rules](docs/DOMAIN.md)
+- [Architecture reference](docs/ARCHITECTURE.md) and [project decisions](docs/DECISIONS.md)
+- [Module decisions and engineering skills](docs/agents/domain.md)
+- [Roadmap](docs/planning/ROADMAP.md)
 
 ## Modules
 
@@ -41,9 +48,6 @@ Important established decisions:
 - Authentication intentionally depends on user-service enrichment for user tokens.
 - Public and internal authorization-server URLs are separate configuration values.
 - Each service owns its PostgreSQL schema.
-
-See `docs/ARCHITECTURE.md` for shared build and auto-configuration mechanics. Module READMEs contain the detailed
-runtime contracts.
 
 ## Build and verification
 
