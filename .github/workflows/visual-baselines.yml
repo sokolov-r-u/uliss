@@ -1,0 +1,115 @@
+name: Generate visual baselines
+
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: Full commit SHA from the PR branch
+        required: true
+        type: string
+      grep:
+        description: Playwright title filter for the affected scenarios
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        image: ["mcr.microsoft.com/playwright:v1.65.1-noble"]
+    container:
+      image: ${{ matrix.image }}
+      options: --ipc=host
+    steps:
+      - name: Validate selection
+        shell: bash
+        env:
+          REQUESTED_COMMIT: ${{ inputs.commit }}
+          TEST_FILTER: ${{ inputs.grep }}
+        run: |
+          if [[ ! "$REQUESTED_COMMIT" =~ ^[0-9a-f]{40}$ || ! "$TEST_FILTER" =~ [^[:space:]] ]]; then
+            echo "::error::Provide a full commit SHA and a non-empty Playwright title filter."
+            exit 1
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.commit }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Check the Playwright image matches the target commit
+        env:
+          PLAYWRIGHT_IMAGE: ${{ matrix.image }}
+        run: |
+          version=$(node -p "require('./module/web/package.json').devDependencies['@playwright/test']")
+          expected="mcr.microsoft.com/playwright:v${version}-noble"
+          if [ "$PLAYWRIGHT_IMAGE" != "$expected" ] ||
+             ! grep -Fxq "      image: $expected" .github/workflows/pr-checks.yml; then
+            echo "::error::The generator and PR visual checks must use $expected for this commit."
+            exit 1
+          fi
+
+      - run: npm ci
+
+      - name: Generate the selected baselines
+        env:
+          CI: "true"
+          TEST_FILTER: ${{ inputs.grep }}
+        run: npm run visual:test:container -w @uliss/web -- --update-snapshots=changed --grep="$TEST_FILTER"
+
+      - name: Collect before and after screenshots
+        id: collect
+        shell: bash
+        env:
+          REQUESTED_COMMIT: ${{ inputs.commit }}
+        run: |
+          snapshots=module/web/visual/tests/__screenshots__
+          bundle="$RUNNER_TEMP/visual-baselines"
+          mkdir -p "$bundle"
+          printf '%s\n' "$REQUESTED_COMMIT" > "$bundle/commit.txt"
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          test "$(git rev-parse HEAD)" = "$REQUESTED_COMMIT"
+          git ls-files -z --modified --others --exclude-standard -- "$snapshots" > "$bundle/paths"
+          while IFS= read -r -d '' path; do
+            [[ "$path" == *.png && -f "$path" ]] || continue
+            name=${path#"$snapshots/"}
+            mkdir -p "$bundle/before/$(dirname "$name")" "$bundle/after/$(dirname "$name")"
+            if git cat-file -e "HEAD:$path" 2>/dev/null; then
+              git show "HEAD:$path" > "$bundle/before/$name"
+            fi
+            cp "$path" "$bundle/after/$name"
+            printf '%s\n' "$name" >> "$bundle/screenshots.txt"
+          done < "$bundle/paths"
+          rm -- "$bundle/paths"
+          if [[ -s "$bundle/screenshots.txt" ]]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            echo "Changed screenshots are available in the visual-baselines artifact." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "No screenshots changed for the selected tests." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload screenshots for review
+        if: steps.collect.outputs.changed == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: visual-baselines-${{ inputs.commit }}
+          path: ${{ runner.temp }}/visual-baselines
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload Playwright failure artifacts
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report
+          path: module/web/visual/test-results/
+          retention-days: 14

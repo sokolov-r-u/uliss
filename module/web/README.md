@@ -170,31 +170,18 @@ The repository rules prohibit starting Vite dev or preview servers without expli
 import them. Playwright covers the reference phone/tablet/landscape/desktop viewports, theme/read combinations,
 reduced-motion, dialogs, pending/disabled states, native tab order, listbox keys, focus traps, and static source rules.
 
-```bash
-npm run visual:test -w @uliss/web
-npm run visual:update -w @uliss/web
-```
+Playwright runs in GitHub Actions. For an intentional visual change:
 
-Both commands run the complete Playwright suite in the version-pinned `linux/amd64` container used by GitHub Actions.
-That container is the canonical screenshot platform; do not update baselines with a native macOS or arm64 Playwright
-run. The commands start the harness server inside Docker and therefore require the explicit application-run permission
-described in the repository instructions.
+1. Push the code and applicable test changes. Dispatch **Generate visual baselines** with
+   the full PR head SHA and a Playwright title filter for the affected scenarios, such as `chat · phone$`.
+   The workflow checks out that SHA and verifies that its container matches the regular PR check. When a PR changes
+   the Playwright version, update both workflow images and dispatch the generator from the PR branch.
+2. Download the `visual-baselines-<sha>` artifact. Review `screenshots.txt` and compare the PNGs in `before/` and
+   `after/`. A newly added baseline has only an `after/` image. If no screenshots changed, the job reports that in
+   its summary without creating an artifact.
+3. After approval, verify that `commit.txt` still matches the PR head. Copy only the approved files from `after/`
+   into `visual/tests/__screenshots__/`, then commit and push them.
+4. Check the full `visual-checks` job on the new PR head. Inspect its `playwright-report` artifact for any
+   unexpected failures and fix regressions before considering other baselines for approval.
 
-For a failure, rerun only the exact Playwright title first. Additional Playwright arguments are forwarded into the
-container:
-
-```bash
-npm run visual:test -w @uliss/web -- --grep "chats-conversation · phone"
-```
-
-Inspect the generated `expected`, `actual`, and `diff` files under `visual/test-results`. If the change is unintended,
-fix the source and repeat the targeted test. If the new rendering is accepted, update only that target and verify it:
-
-```bash
-npm run visual:update -w @uliss/web -- --grep "chats-conversation · phone"
-npm run visual:test -w @uliss/web -- --grep "chats-conversation · phone"
-```
-
-Use the local `visual:serve` harness for fast manual iteration, but never generate canonical baselines on the host.
-Run the complete Docker suite once, after all targeted tests pass, before committing. Do not start with a full snapshot
-update: it can accept unrelated regressions and makes the review surface unnecessarily large.
+GitHub can dispatch the generator once its workflow file exists on the default branch.

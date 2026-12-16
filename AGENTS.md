@@ -37,7 +37,7 @@
    blocks. Stop and ask only when the plan or a contract must change, a failure is unrelated or repeats without
    progress, a contract would have to be weakened, or the scope grows materially.
 6. **Finish.** Run the code review (see Subagents) and fix confirmed findings before the slow Docker-based checks
-   (`integrationTest`, the task's own Playwright specs), so a finding never forces another long run; then run the final
+   (`integrationTest`), so a finding never forces another long run; then run the final
    verification, write the report into the task file, and give the user a short version of it in the final message
    (see Final report). The full Playwright/visual suite runs only in CI on the pull request; watch its `visual-checks`
    job there (`module/web/AGENTS.md`). A task that changes behavior is done after the user reports the manual test
@@ -94,12 +94,8 @@
   to the user's questions are just changed, with no tests; a library claim is checked from its docs or source, not with
   a test added to the repository.
 - A bug fix starts with a regression test that reproduces the bug.
-- Exception — `module/web` (its tests are slow): implement, run `typecheck`, then obtain permission to deploy for the
-  user's UI check. Write and run the Vitest/Playwright tests after the user confirms the result in the UI
-  (see `module/web/AGENTS.md`).
-  The agent-ready workflow replaces the pre-test UI confirmation and deployment sequence in `module/web/AGENTS.md`.
-  Run typecheck, complete the applicable web regression tests, and pass required CI before handing off the isolated
-  local PR revision for manual verification. The existing test layers still apply.
+- For web changes, complete applicable local typecheck, Vitest, and build checks before manual acceptance.
+  Run Playwright tests and generate visual baselines only in GitHub Actions. See [web verification](module/web/AGENTS.md#testing-workflow).
 - Required layers for changed behavior:
   - unit tests for domain and service logic, including error paths and edge cases;
   - integration tests (`integrationTest`, Testcontainers, real Postgres) for repositories and queries, transactions,
@@ -118,9 +114,6 @@
 - Forbidden: `@Disabled`/`skip`/`only`, weakening assertions, deleting tests to make the build pass, mocking the class
   under test. Test expectations may change only when the requested behavior intentionally changes the contract; explain
   it in the report.
-- One exception: inside an epic, a Playwright/visual test of a screen that a later task of the same epic changes again
-  may be skipped with an epic marker and re-enabled in the epic's final task (see `module/web/AGENTS.md`). Vitest and
-  JVM tests are never skipped.
 - Report JaCoCo line and branch coverage of touched modules; aim for at least 80% on the service layer.
 - Diagnose failures and fix issues within the agreed scope. IntelliJ diagnostics are a fast signal when available, never
   the final authority.
