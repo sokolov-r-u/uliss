@@ -49,26 +49,13 @@ editing the SPA.
 
 ## Testing workflow
 
-- In the [agent-ready workflow](../../docs/WORKFLOW_GIT.md#agent-ready-workflow), run typecheck and applicable
-  Vitest and Playwright regression checks before the exact-head Docker handoff. Use the shared review, CI, and
-  approval rules. For other workflows, follow the sequence below.
-- No TDD here: the web tests are too slow for red–green cycles. Implement the change and check it with `typecheck`,
-  then ask for explicit permission to deploy for the user's manual UI check. After permission, run
-  `./gradlew buildAllImages` and `docker compose -f infra/docker-compose.yml --profile full up -d`.
-- After the user confirms the result in the UI, write the Vitest and Playwright tests for the changed behavior and run
-  `test` and `build`; then run the code review and fix its confirmed findings, and only after that run locally the
-  Playwright specs the task added or changed (`visual:test -- <spec file>`); commit the tests with the code (or as a
-  follow-up commit of the same task).
-- Never run the full visual suite or the specs of other touched screens locally (Docker emulates `linux/amd64` on
-  Apple Silicon and takes many minutes), even in an epic's final task, unless the user asks. It runs in CI on every pull
-  request (`visual-checks` in `.github/workflows/pr-checks.yml`): after the PR is opened, watch that job, and when it
-  fails, download its `playwright-report` artifact (`gh run download`) and handle it as a failed visual test below.
-- Inside an epic, a Playwright/visual test that fails because the task changes a screen that a later task of the same
-  epic changes again may be skipped instead of updated:
-  `test.skip(true, 'epic <epic-name>: re-enable in the final task')`. A screen changed only by the current task gets
-  its tests and screenshots updated in that task. List every skipped test in the epic file with the task that skipped
-  it. The epic's final task re-enables them all (no marker of the epic is left in `visual/tests`), updates screenshots
-  with the user's approval, adds the deferred Playwright tests, and leaves the full visual run to CI.
+- Complete applicable typechecking, Vitest, and build checks before handing off changes. Manual UI acceptance can
+  follow automated checks. Ask for explicit permission before launching the application.
+- Run all Playwright tests and generate visual baselines in GitHub Actions. The `visual-checks` job runs the full
+  suite on every PR, including after approved baselines are pushed.
+- For intentional changes, use the [targeted baseline generation procedure](README.md#visual-and-keyboard-harness).
+  Inspect and obtain approval for the selected screenshots before committing them. Treat unexpected failures as
+  regressions until their cause is understood.
 
 ## Verification
 
@@ -76,8 +63,5 @@ editing the SPA.
 - Use `npm run build -w @uliss/web` for final module verification.
 - Also verify the design-system package when changing shared component usage or exports.
 - Do not run the Vite dev/preview server without explicit permission.
-- When a frontend visual/snapshot test fails, inspect the expected, actual, and diff artifacts and identify the
-  affected source and snapshot files. Tell the user which screens changed and what to review; wait for the user's
-  explicit approval before changing expected screenshots. After approval, update only the approved failing titles with
-  `visual:update -- --grep <title>`, rerun those exact titles with `visual:test -- --grep <title>`, then follow the selected workflow's publishing rules so
-  CI can run the complete visual suite. Never change component geometry solely to match an outdated snapshot.
+- For a failed `visual-checks` job, inspect its `playwright-report` artifact for the expected, actual, and diff
+  images. Fix unintended changes in the source.

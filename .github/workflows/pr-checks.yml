@@ -116,7 +116,7 @@ jobs:
       - run: npm ci
 
       - name: Test web visuals and interactions
-        run: npm run visual:test:container -w @uliss/web
+        run: npm run visual:test:container -w @uliss/web -- --update-snapshots=none
         env:
           CI: "true"
 

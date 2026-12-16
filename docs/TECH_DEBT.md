@@ -5,15 +5,11 @@ recorded here until implementation.
 
 ## Codex workflow guards
 
-**Status:** shared rules and [client enforcement](WORKFLOW_GIT.md#client-enforcement-during-the-transition)
-are documented. Claude Code retains its project permissions and hooks. Equivalent Codex coverage is pending.
+**Status:** equivalent automatic guard coverage in Codex is pending.
 
-In the tooling follow-up, verify which Codex mechanisms cover each supported shell, file-edit and remote Git
-operation. Add and test the missing protections for branch and history operations, explicit staging and commit
-format, publishing approvals for the [selected workflow](WORKFLOW_GIT.md#working-modes), process and database
-commands, environment-file access, source/test content rules and JVM test-first evidence. Use the existing [Claude hook cases](../.claude/hooks/test/cases/)
-for comparison. Document any rules that still depend on the session or reviewer, including working-mode
-checkpoints and independent review completion.
+Verify coverage for branch and history operations, explicit staging and commit format, process and database commands,
+environment-file access, source/test content rules, and JVM test-first evidence. Use the existing
+[Claude hook cases](../.claude/hooks/test/cases/) for comparison.
 
 ## JaCoCo coverage gate
 
@@ -393,7 +389,7 @@ without limit, and every call is paid to OpenAI.
   note-service configuration.
 - Over the limit: `429 Too Many Requests`, code `QUOTA_EXCEEDED`, `Retry-After` until the next UTC midnight; `web`
   shows the remaining allowance and a clear message.
-- Long-running task (schema, token contract, 3+ modules): create a `docs/tasks/` file first.
+- Long-running task (schema, token contract, 3+ modules): record the agreed scope in its GitHub issue.
 - Not covered by the plan above (found in the 2026-10-20 review): `POST /notes/{id}/ai-edit` sends up to 30,000
   client-supplied characters plus an instruction to the model for any READY note, and `POST /speech/transcriptions`
   sends up to 10 MB of audio to `gpt-4o-transcribe`. Both are unlimited paid calls. Open questions: separate counters
