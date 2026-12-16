@@ -52,3 +52,5 @@ grpc:
     host: localhost
     port: 8080
     deadline: 3s
+# Sign-in must stay available during SMTP outages.
+management.health.mail.enabled: false

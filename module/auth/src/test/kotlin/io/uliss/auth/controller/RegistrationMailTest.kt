@@ -35,6 +35,10 @@ class RegistrationMailTest {
     @Autowired
     lateinit var mvc: MockMvc
 
+    @Autowired
+    @org.springframework.beans.factory.annotation.Qualifier("deliveryExecutor")
+    lateinit var delivery: org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor
+
     @Test
     fun `a delivered link survives previews and creates only one account across browsers`(output: CapturedOutput) {
         mvc.post("/register") {
@@ -48,6 +52,7 @@ class RegistrationMailTest {
         val url = URI("http://${mail.host}:${mail.getMappedPort(8025)}/api/v1/message/latest").toURL()
         val link = Regex("http://localhost:9000/register/finish#[a-f0-9]{64}")
         await().atMost(10, TimeUnit.SECONDS).ignoreExceptions().until { link.containsMatchIn(url.readText()) }
+        await().until { delivery.threadPoolExecutor.completedTaskCount >= 2L }
         val inbox = URI("http://${mail.host}:${mail.getMappedPort(8025)}/api/v1/messages").toURL()
         assertEquals(1, Regex("\"total\"\\s*:\\s*([0-9]+)").find(inbox.readText())?.groupValues?.get(1)?.toInt())
         val uri = URI(requireNotNull(link.find(url.readText())).value)

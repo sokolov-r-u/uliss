@@ -71,3 +71,6 @@ grpc:
 logging:
   level:
     io.uliss: ${LOG_LEVEL_ULISS:info}
+
+# Sign-in must stay available during SMTP outages.
+management.health.mail.enabled: false

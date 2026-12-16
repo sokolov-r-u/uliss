@@ -39,6 +39,11 @@ class AuthControllerTest {
     }
 
     @Test
+    fun `sign in remains available without the optional SMTP server`() {
+        mockMvc.get("/actuator/health").andExpect { status { isOk() } }
+    }
+
+    @Test
     fun login() {
         mockMvc.get("/login")
             .andExpect {
