@@ -29,13 +29,12 @@ class FormLoginRedirectTest {
 
     private val email = "login-redirect-${UUID.randomUUID()}@example.com"
 
+    @Autowired
+    lateinit var accounts: io.uliss.auth.service.UserService
+
     @BeforeEach
     fun registerUser() {
-        mockMvc.post("/register") {
-            param("email", email)
-            param("password", PASSWORD)
-            with(csrf())
-        }.andExpect { status { is3xxRedirection() } }
+        accounts.register(io.uliss.auth.dto.RegisterUserRequest(email, PASSWORD))
     }
 
     @Test

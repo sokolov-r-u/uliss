@@ -45,15 +45,14 @@ class OidcLogoutTest {
 
     private val email = "oidc-logout-${UUID.randomUUID()}@example.com"
 
+    @Autowired
+    lateinit var accounts: io.uliss.auth.service.UserService
+
     @BeforeEach
     fun setUp() {
         Mockito.doReturn(UserInfoResponse.newBuilder().setUserId(UUID.randomUUID().toString()).build())
             .`when`(userServiceBlockingStub).getUserInfo(Mockito.any())
-        mockMvc.post("/register") {
-            param("email", email)
-            param("password", PASSWORD)
-            with(csrf())
-        }.andExpect { status { is3xxRedirection() } }
+        accounts.register(io.uliss.auth.dto.RegisterUserRequest(email, PASSWORD))
     }
 
     @Test

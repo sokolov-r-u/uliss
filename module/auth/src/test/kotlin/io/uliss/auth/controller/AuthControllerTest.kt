@@ -23,6 +23,26 @@ class AuthControllerTest {
     @Autowired
     lateinit var mockMvc: MockMvc
 
+    @Autowired
+    lateinit var limits: io.uliss.auth.service.MailLimits
+
+    @Test
+    fun `proxy client addresses have distinct request budgets even outside invitations`() {
+        repeat(29) { kotlin.test.assertTrue(limits.reserveRequest("192.0.2.42")) }
+        mockMvc.post("/register") {
+            with(csrf())
+            header("X-Forwarded-For", "192.0.2.42")
+            param("email", "outside@example.com")
+        }.andExpect { status { isOk() } }
+        kotlin.test.assertFalse(limits.reserveRequest("192.0.2.42"))
+        kotlin.test.assertTrue(limits.reserveRequest("192.0.2.43"))
+    }
+
+    @Test
+    fun `sign in remains available without the optional SMTP server`() {
+        mockMvc.get("/actuator/health").andExpect { status { isOk() } }
+    }
+
     @Test
     fun login() {
         mockMvc.get("/login")
@@ -46,15 +66,15 @@ class AuthControllerTest {
     }
 
     @Test
-    fun `successful register redirects to login`() {
+    fun `password submitted before verification cannot create an account`() {
         mockMvc.post("/register") {
             param("email", "test${System.currentTimeMillis()}@gmail.com")
             param("password", "1234567!Qq")
             with(csrf())
         }
             .andExpect {
-                status { is3xxRedirection() }
-                redirectedUrl("/login?registered")
+                status { isOk() }
+                content { string(containsString("Check your email")) }
             }
     }
 
@@ -68,22 +88,7 @@ class AuthControllerTest {
     }
 
     @Test
-    fun `register with a password longer than BCrypt accepts returns to register form`() {
-        mockMvc.post("/register") {
-            with(csrf())
-            param("email", "long-password@example.com")
-            param("password", "Aa1!" + "я".repeat(40))
-        }
-            .andExpect {
-                status { isOk() }
-                model { attributeHasFieldErrors("registerForm", "password") }
-                view { name("register") }
-                content { string(containsString("at most 72 Latin characters")) }
-            }
-    }
-
-    @Test
-    fun `register with invalid email and password returns to register form`() {
+    fun `register with invalid email returns to register form`() {
         mockMvc.post("/register") {
             with(csrf())
             param("email", "invalid_email")
@@ -94,12 +99,12 @@ class AuthControllerTest {
                 content {
                     contentType("text/html;charset=UTF-8")
                     string(containsString("Enter a valid email address."))
-                    string(containsString("at least 10 characters"))
+                    string(not(containsString("new-password")))
                     string(not(containsString("EMAIL_FORMAT_ERROR")))
                     string(not(containsString("PASSWORD_FORMAT_ERROR")))
                 }
                 model {
-                    attributeHasFieldErrors("registerForm", "email", "password")
+                    attributeHasFieldErrors("registerForm", "email")
 
                 }
                 view { name("register") }
@@ -135,7 +140,7 @@ class AuthControllerTest {
             .andExpect {
                 status { isOk() }
                 view { name("register") }
-                model { attributeHasFieldErrors("registerForm", "email") }
+                content { string(containsString("Check your email")) }
             }
     }
 }

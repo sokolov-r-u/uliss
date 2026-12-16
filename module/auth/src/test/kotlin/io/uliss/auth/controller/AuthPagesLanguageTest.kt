@@ -104,19 +104,18 @@ class AuthPagesLanguageTest {
                 content {
                     string(containsString("Исправьте отмеченные поля."))
                     string(containsString("Введите корректный email."))
-                    string(containsString("Не менее 10 символов"))
                 }
             }
     }
 
     @Test
-    fun `an email in use is reported in Russian`() {
+    fun `repeated requests stay neutral in Russian`() {
         val email = "taken-${UUID.randomUUID()}@example.com"
         mockMvc.post("/register") {
             with(csrf())
             param("email", email)
             param("password", "1234567!Qq")
-        }.andExpect { status { is3xxRedirection() } }
+        }.andExpect { status { isOk() } }
 
         mockMvc.post("/register") {
             cookie(Cookie("uliss_lang", "ru"))
@@ -124,6 +123,6 @@ class AuthPagesLanguageTest {
             param("email", email)
             param("password", "1234567!Qq")
         }
-            .andExpect { content { string(containsString("Этот email уже занят.")) } }
+            .andExpect { content { string(containsString("Проверьте почту")) } }
     }
 }
