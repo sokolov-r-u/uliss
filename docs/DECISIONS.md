@@ -169,8 +169,7 @@ when adding or superseding an entry.
   is enforced by a deterministic hook (`tdd-gate.sh`: a test edit plus a red Gradle run of the same module in the
   session), not by an LLM validator such as TDD Guard, which supports neither Kotlin nor Gradle. Superpowers and the
   plugins duplicating built-ins (`code-review`, `code-simplifier`) are disabled for the project; project skills
-  `tdd` (rules adapted from TDD Guard) and `debugging` (adapted from Superpowers) replace them; the
-  `reviewer` agent checks a commit range against its task file next to `/code-review`.
+  `tdd` and `debugging` originally replaced them. The shared collection now owns skills (see the decision below).
 - **Consequences:** a hook can block a legitimate call; the fix is to change the hook with its tests, not to work
   around it. Env files are off limits to the agent. Personal permissions stay in `settings.local.json`.
 - **Source:** task `docs/tasks/2026-10-28-claude-tooling.md`, blocks 1–5.
@@ -183,8 +182,6 @@ when adding or superseding an entry.
   `pull.rebase` set on the command line or in git config) stays blocked as a history rewrite. On `main` only
   `--ff-only` and `merge --abort` pass, so no merge commit lands there. `gh pr merge`, push, reset, rebase, tag and
   clean stay blocked. Replaces the merge/pull part of "Claude Code rules without exceptions are hooks" (2026-10-28).
-- **Consequences:** the hook does not know the working mode; in manual mode the "no merge" rule of
-  `docs/WORKFLOW_MANUAL.md` rests on the text alone.
 - **Source:** commit `0be0aa0` and the follow-up fix; task `docs/tasks/2026-11-01-dependabot-november.md`.
 
 ## 2026-11-01 — Feature flags through OpenFeature with an in-process flagd file
@@ -205,8 +202,7 @@ when adding or superseding an entry.
 
 - **Context:** Uliss is moving from Claude Code to Codex while keeping Claude Code available during the transition.
 - **Decision:** Root and module `AGENTS.md` files own shared instructions. Claude Code imports them from its
-  `CLAUDE.md` files and keeps its client-specific tooling. Use the root instructions for discussion, task files and
-  TDD, and the [review workflow](WORKFLOW_REVIEW.md) for independent review briefs.
+  `CLAUDE.md` files and keeps its client-specific tooling.
 - **Consequences:** Existing Claude Code settings and hooks continue to apply there. Matching automatic guard
   coverage in Codex is a separate migration step. The design prototype and artifact publishing channels stay
   in their current tools.
@@ -231,3 +227,11 @@ when adding or superseding an entry.
   decision logs. Consolidate partial replacements and keep superseded text in Git history, linking to pinned
   revisions when useful.
 - **Source:** [Issue #144](https://github.com/sokolov-r-u/uliss/issues/144).
+
+## 2026-12-16 — Use shared Agent Skills for the engineering workflow
+
+- **Context:** Local skills and working modes duplicated the shared collection and imposed additional publication steps.
+- **Decision:** Use shared Agent Skills and GitHub Issues for agreed backlog scope. `ready-for-agent` records readiness.
+  An explicit implementation request starts work. An explicit PR request authorizes task branch publication and PR
+  creation or update. Verify CI on the PR head. Repository constraints live in [AGENTS.md](../AGENTS.md).
+- **Source:** [Previous workflow](https://github.com/sokolov-r-u/uliss/blob/9be8b41a/docs/WORKFLOW_GIT.md).

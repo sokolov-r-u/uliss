@@ -13,6 +13,4 @@ ticket from starting.
 
 **PRs as a request surface: no.**
 
-Follow the [Uliss agent-ready workflow](../WORKFLOW_GIT.md#agent-ready-workflow)
-when starting implementation. The maintainer applies `agent-ready` and
-explicitly starts one issue in a new Codex chat.
+Use the issue as the source for agreed scope and acceptance criteria. The maintainer explicitly starts implementation.

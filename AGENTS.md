@@ -10,43 +10,14 @@
 - Treat source code, migrations, manifests, the Gradle wrapper, and the version catalog as authoritative. Documentation
   and ignored task files can be stale.
 
-## Working modes
+## Agent skills
 
-- The default mode is described below. Switch to [manual mode](docs/WORKFLOW_MANUAL.md) only when the user says
-  "ручной режим", and back on "обычный режим". See [Git workflow](docs/WORKFLOW_GIT.md) for the mode comparison,
-  publishing confirmations and client enforcement during the transition.
-- The [agent-ready workflow](docs/WORKFLOW_GIT.md#agent-ready-workflow) is the default for an eligible backlog issue
-  explicitly started by the maintainer in a new Codex chat. Manual mode takes precedence.
+Use the shared `agent-skills` collection. See the [issue tracker](docs/agents/issue-tracker.md),
+[triage labels](docs/agents/triage-labels.md), and [domain documentation](docs/agents/domain.md).
 
-## Task lifecycle
-
-1. **Discussion.** Before any code, ask until the final result and acceptance criteria are unambiguous: behavior,
-   edge cases, errors, UI, what is out of scope. Ask in Russian; use the web when it helps. Do not write code yet.
-   Follow the project `discuss` skill for architecture options, acceptance criteria, and a builder check where
-   applicable. In the agent-ready workflow, use the existing issue and ask only about material gaps.
-2. **Plan.** Write `docs/tasks/YYYY-MM-DD-<short-name>.md` from `docs/TASK_TEMPLATE.md`, in Russian. Split the work
-   into logical blocks; each block is one commit and lists its tests. Skip the file only when the user explicitly says
-   to just do a small change.
-3. **Split large work.** If the result needs a lot of code and contains several separately testable features, propose
-   an epic: `docs/tasks/YYYY-MM-DD-<name>-epic.md` linking child tasks. Start with a simple working version, then add
-   complexity in later tasks (separate PRs). Every task must end with something the user can test, normally through
-   the UI; backend-only results are tested together with the user via requests.
-4. **Start.** Implement only after an explicit go-ahead. For an eligible agent-ready issue, the maintainer's explicit
-   start counts as the go-ahead once material questions are resolved. The label alone is insufficient.
-5. **Implement.** Follow the plan block by block with TDD and commit each block (see Commits). Do not stop between
-   blocks. Stop and ask only when the plan or a contract must change, a failure is unrelated or repeats without
-   progress, a contract would have to be weakened, or the scope grows materially.
-6. **Finish.** Run the code review (see Subagents) and fix confirmed findings before the slow Docker-based checks
-   (`integrationTest`), so a finding never forces another long run; then run the final
-   verification, write the report into the task file, and give the user a short version of it in the final message
-   (see Final report). The full Playwright/visual suite runs only in CI on the pull request; watch its `visual-checks`
-   job there (`module/web/AGENTS.md`). A task that changes behavior is done after the user reports the manual test
-   result. For documentation-only changes, verify the affected instructions and references.
-
-- Do not resume an existing task file merely because its name looks related. First verify its status, base commit, and
-  claims against the current branch and code.
-- Keep the task file current after each block. Record durable deferred work in `docs/TECH_DEBT.md`, not in source
-  TODO/FIXME comments.
+GitHub issues hold the agreed scope and acceptance criteria for backlog work. A small change can use the scope agreed
+in chat. Use an ignored `docs/tasks/` file when a working journal helps. An explicit implementation request authorizes
+work and local commits within the agreed scope. Clarify material gaps before implementing.
 
 ## Architecture decisions
 
@@ -65,31 +36,23 @@
 
 ## Commits
 
-- Never commit to `main`. If the current branch is `main` or an already merged task branch, create the task branch
-  yourself from `origin/main` (`git switch -c <name> --no-track origin/main`) and say which one you created.
-- A branch you create uses `<PREFIX>-<short-kebab-name>` (e.g. `FE-constellations-tree`), prefixed with `codex/`
-  when working in Codex.
-  If the user already chose a task branch, keep its name.
-- For other work, use the main checkout. Use `git switch` for branch changes
-  and stop if it would overwrite local edits. Keep unrelated work out of commits and tell the user which branch is active.
-  The agent-ready workflow uses an isolated checkout of its task branch.
-- Work on the current branch. One commit per logical block, containing its changes and any relevant tests.
-  Run the checks applicable to that block before committing.
-- Stage explicit paths, never `git add -A`. Task files are gitignored and never committed.
-- Message: `<PREFIX>  - <short imperative summary>` in English, where the prefix is the task type: `DE` defect,
-  `FE` feature, `TD` tech debt. Use the actual author information for any requested co-author trailer.
-- For other approved work in ordinary mode, ask for confirmation to push the task branch. After the push, obtain a separate confirmation
-  before opening a PR (`gh pr create`). Use the available approval mechanism or ask the user directly. Never push
-  `main` or force-push.
-- For the agent-ready workflow, the explicit start supplies project approval for both publishing steps. Platform
-  permission prompts still apply.
-- Never amend, revert, reset, rebase, tag, merge a PR, or force anything without explicit per-request permission.
-  `git pull` and `git merge` are allowed on a task branch (no `--rebase`); on `main` only with `--ff-only`.
+- Check the current branch and worktree before editing. From `main` or a merged task branch, create a task branch from
+  current `origin/main` with `git switch -c <name> --no-track origin/main`. Keep a task branch the user already chose.
+  Stop if switching would overwrite local edits.
+- Name new branches `<PREFIX>-<short-kebab-name>`, with the `codex/` prefix in Codex. Use `DE` for defects, `FE`
+  for features, and `TD` for tech debt.
+- Commit checked, logical changes. Stage explicit paths and keep unrelated edits and ignored task files out of commits.
+  Use `<PREFIX>  - <short imperative summary>` in English and the actual author information for requested trailers.
+- An explicit `pr` invocation or request to publish a PR authorizes pushing the checked task branch and opening or
+  updating its PR. Verify the destination and the PR head, then check applicable GitHub Actions jobs on that head and
+  report their results. For web changes, include `visual-checks`.
+- Never commit or push to `main` or force-push. Obtain explicit per-request permission before amending, reverting,
+  resetting, rebasing, tagging, or merging a PR. Pull and merge on task branches without rebasing. On `main`, pull
+  only with `--ff-only`.
 
 ## Testing rules
 
-- Red–Green–Refactor: write the test first, run it and see it fail for the expected reason (record the reason in the
-  task file), implement until green, then refactor with the tests still green.
+- Red–Green–Refactor: write the test first, run it and see it fail for the expected reason, implement until green, then refactor with the tests still green.
 - TDD and test-first apply only to behavior in `module/**/src/main`. Config files, examples, documentation, and answers
   to the user's questions are just changed, with no tests; a library claim is checked from its docs or source, not with
   a test added to the repository.
@@ -109,7 +72,7 @@
   setters, or `toString` without logic, plain DTOs, or plain config. Non-trivial `toString` (inheritance, masking) is
   tested.
 - Before writing a test, name the regression it would catch. A change with no such behavior (diagnostic log lines and
-  their wording, wiring, pure moves) gets no filler test: say so and ask the user to allow it without TDD (see the `tdd` skill). A log line's real contract, such as never containing secrets, is tested.
+  their wording, wiring, pure moves) gets no filler test. Test real contracts, such as keeping secrets out of logs.
 - Tests are deterministic: inject `Clock`, no `Thread.sleep` (use Awaitility), no dependence on execution order.
 - Forbidden: `@Disabled`/`skip`/`only`, weakening assertions, deleting tests to make the build pass, mocking the class
   under test. Test expectations may change only when the requested behavior intentionally changes the contract; explain
@@ -129,44 +92,23 @@
   - `npm run typecheck -w @uliss/design-system`
   - `npm run test -w @uliss/design-system`
 
-## Subagents and skills
+## Review and verification
 
-- Use the project skills in `.agents/skills/`: `discuss` for a new task requiring a plan, `tdd` for JVM behavior
-  changes, and `debugging` to investigate a failure before a fix.
-- Use independent, read-only subagents for the builder check and the two final reviews described in
-  [Review workflow](docs/WORKFLOW_REVIEW.md). Give each a self-contained brief. Subagents can also handle broad
-  read-only searches and self-contained web research. Keep implementation and TDD in the main session.
-- Verify every review finding against the relevant evidence, discuss findings in Russian, and fix confirmed issues.
-  When a required independent review is unavailable, record it as unverified in the final report.
-- Before claiming that a check passes, run it in the same turn and report the command and its result.
-
-## Final report
-
-Written into the task file; the final message gives the user a short version:
-
-- what was done and the list of commits;
-- tests by layer and what they cover, coverage numbers, code-review findings and how they were resolved;
-- what was not verified and known risks;
-- a manual test checklist: what to start, UI steps, expected result, edge cases worth trying.
+- Use the shared `code-review` for independent standards and specification reviews. Give reviewers the exact diff
+  and agreed scope. Review authorization, data exposure, and secret handling when changing those boundaries.
+- Verify and resolve confirmed findings before expensive checks such as `integrationTest`.
+- Report the commits, checks and results, unresolved findings, and any manual acceptance still needed. Run each check
+  before claiming it passed. For documentation changes, verify the affected instructions and links.
 
 ## Hard operational limits
 
-The explicit agent-ready start supplies per-issue permission to push the task branch and run the exact PR
-revision in isolated local Docker, including normal application startup and migrations against its isolated
-test database. All other operational limits and platform permission checks still apply.
-
-Obtain explicit per-request permission before crossing the following limits:
-
-- Do not run applications: no `bootRun`, service/jar launch, dev server, preview server, or full-stack startup.
-- Do not stop processes with `kill`, `pkill`, PID/port termination, or equivalents.
-- Do not execute database scripts, migrations, DDL/DML, `psql`, or database writes. Database inspection is read-only and
-  only when explicitly requested.
-- Use the publishing approval for the selected workflow (see Commits). Never push `main` or rewrite history.
-- Do not publish the design-system mirror (`/design-sync`) unless the request asks for a sync.
-- Tests and read-only build/compile tasks may run without additional permission. Anything else that executes project
-  behavior requires permission.
-- During the transition, the existing automatic guards run in Claude Code. In Codex, follow these limits, use its
-  permission prompts where applicable, and only claim automatic enforcement for guards verified in that environment.
+- Obtain explicit per-request permission before starting or stopping an application or process, or running database
+  scripts, migrations, or writes outside the test suite. Database inspection is read-only and requires an explicit request.
+- Only the user runs live `:note:promptEval`. Keep it out of agent runs, builds, tests, and CI. The offline runner
+  tests and saved-result tools are available.
+- Publish the design-system mirror only when the user requests a sync.
+- Tests and read-only builds or compilation may run without additional permission. Other operations that execute
+  application behavior require permission.
 
 ## Engineering conventions
 

@@ -10,6 +10,5 @@
 | `ready-for-human` | `ready-for-human` | Requires human implementation |
 | `wontfix` | `wontfix` | Closed without implementation |
 
-`to-spec` and `to-tickets` use `ready-for-agent`. To start work through the
-[Uliss agent-ready workflow](../WORKFLOW_GIT.md#agent-ready-workflow), the
-maintainer applies `agent-ready` and explicitly starts the issue.
+`to-spec` and `to-tickets` use `ready-for-agent`. The label records readiness. The maintainer explicitly starts
+implementation.
