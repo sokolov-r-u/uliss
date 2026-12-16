@@ -32,7 +32,7 @@ class UserService(
             email = request.email.lowercase(),
             passwordHash = passwordEncoder.encode(request.password)
                 ?: throw IllegalStateException("password encoder returned no hash"),
-            status = UserStatus.PENDING_VERIFICATION
+            status = UserStatus.ACTIVE
         )
         try {
             userRepository.save(user)

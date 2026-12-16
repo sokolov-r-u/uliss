@@ -52,8 +52,22 @@ the Compose network; TLS is not configured.
 
 ## Registration and UI
 
-Registration is handled only by the server-side `GET`/`POST /register` flow. The password never passes through the SPA,
-and profile fields remain owned by user-service.
+POST /register accepts email only. Eligible addresses receive a 24-hour link to
+`/register/finish`. JavaScript moves the fragment into the password form and removes it
+from the address bar. Only a successful POST consumes the link. Sign in after registration.
+
+Set `REGISTRATION_INVITED` to comma-separated addresses in the auth environment.
+`REGISTRATION_OPEN=true` permits everyone. Recreate auth to change either setting.
+Defaults for `REGISTRATION_COOLDOWN` (seconds), `REGISTRATION_PERADDRESS` and
+`REGISTRATION_PERIP` are 60, 5 and 30 respectively, with rolling hourly quotas.
+Only expose auth behind the trusted proxy that replaces forwarded headers.
+
+For local mail set `SMTP_HOST=mailpit` in infra/.env and include the `mailpit` profile
+alongside `full`. Open http://localhost:8025 to read messages. Host-based auth uses
+localhost:1025 by default. Keep the inbox private because it holds usable links.
+For external SMTP configure SMTP_HOST, SMTP_PORT, REGISTRATION_FROM and Spring mail
+credentials via the auth secret environment. Require SMTP authentication and STARTTLS
+for Brevo. Never enable mail protocol debugging with real credentials.
 
 Login and registration render the shared Thymeleaf layout. Both forms are present in one page and tabs switch
 client-side. The pages consume CSS and fonts from the `:uliss-design-system` jar at `/ds/**`, pin the login theme,
