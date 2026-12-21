@@ -110,13 +110,3 @@ when adding or superseding an entry.
   `Locale.LanguageRange` by weight, never through `getLocales()`; a missing, blank or malformed header means English.
   The switcher's `from` is `login` or `register`.
 - **Source:** task `docs/tasks/2026-11-05-auth-language-switcher.md`, code-review fixes.
-
-## 2026-12-16 — Verify email before password registration
-
-- **Decision:** Check admission at issuance. Send on a bounded in-memory executor and
-  replace the active digest only after SMTP accepts the message. Keep rolling request
-  and delivery limits in PostgreSQL across replicas. Consume the digest and insert the
-  account in one transaction. Trust existing addresses and retain disabled status.
-- **Consequences:** Closing admission preserves links. Restarting auth may drop queued
-  requests. A mail accepted before a failed database write may contain an unusable link.
-- **Source:** [Registration #149](https://github.com/sokolov-r-u/uliss/issues/149).

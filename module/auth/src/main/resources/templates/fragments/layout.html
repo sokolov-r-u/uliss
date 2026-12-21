@@ -478,8 +478,21 @@
             <p class="field-error" th:errors="*{email}" th:if="${#fields.hasErrors('email')}">Email error</p>
           </div>
 
-          <p class="auth-note auth-note--err" th:if="${param.invalid != null and sent == null}" th:text="#{register.invalid}"></p>
-          <p class="auth-note auth-note--ok" th:if="${sent}" th:text="#{register.sent}"></p>
+          <div class="field">
+            <label class="field-label" for="reg-password" th:text="#{field.password}">Passphrase</label>
+            <div class="field-box" th:classappend="${#fields.hasErrors('password')} ? 'has-error'">
+              <input autocomplete="new-password" id="reg-password" placeholder="choose a passphrase" th:placeholder="#{register.passwordPlaceholder}" required
+                     th:field="*{password}" type="password"/>
+              <button aria-label="Show passphrase" th:attr="aria-label=#{field.showPassword}" class="eye" data-toggle="reg-password" type="button">
+                <svg fill="none" height="18" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"
+                     stroke-width="1.6" viewBox="0 0 24 24" width="18">
+                  <path d="M1.5 12S5 5 12 5s10.5 7 10.5 7-3.5 7-10.5 7S1.5 12 1.5 12Z"/>
+                  <circle cx="12" cy="12" r="3"/>
+                </svg>
+              </button>
+            </div>
+            <p class="field-error" th:errors="*{password}" th:if="${#fields.hasErrors('password')}">Password error</p>
+          </div>
 
           <!--/* Reserves the vertical space the "Forgot passphrase?" row takes on the
                  Sign-in tab, so Begin and Enter sit at the same height. */-->
@@ -487,19 +500,7 @@
             <span class="muted" th:text="#{field.forgotPassword}">Forgot passphrase?</span>
           </div>
 
-          <button class="auth-button" type="submit" id="send-link" th:text="#{register.send}"></button>
-          <script th:if="${sent}" th:inline="javascript">
-            const send = document.getElementById('send-link');
-            const label = send.textContent;
-            const until = Date.now() + [[${delay}]] * 1000;
-            function tick() {
-              const seconds = Math.ceil((until - Date.now()) / 1000);
-              send.disabled = seconds > 0;
-              send.textContent = send.disabled ? label + ' (' + seconds + ')' : label;
-              if (send.disabled) setTimeout(tick, 500);
-            }
-            tick();
-          </script>
+          <button class="auth-button" type="submit" th:text="#{register.submit}">Begin</button>
           <div class="divider"><span></span><em th:text="#{sso.or}">or</em><span></span></div>
           <div class="sso-row">
             <button class="sso-btn" disabled title="Coming soon" th:title="#{sso.comingSoon}" type="button">

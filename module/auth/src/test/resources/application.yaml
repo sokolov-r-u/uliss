@@ -4,13 +4,6 @@ server:
   forward-headers-strategy: framework
 
 spring:
-  mail:
-    host: ${SMTP_HOST:localhost}
-    port: ${SMTP_PORT:1025}
-    properties:
-      "[mail.smtp.connectiontimeout]": 5000
-      "[mail.smtp.timeout]": 5000
-      "[mail.smtp.writetimeout]": 5000
   application:
     name: auth
   config:
@@ -52,5 +45,3 @@ grpc:
     host: localhost
     port: 8080
     deadline: 3s
-# Sign-in must stay available during SMTP outages.
-management.health.mail.enabled: false

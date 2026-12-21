@@ -24,13 +24,6 @@ x-auth-urls: &auth-urls
   AUTH_INTERNAL_URL: http://auth:9000
 
 services:
-  mailpit:
-    image: axllent/mailpit:v1.27.8
-    profiles: [ "mailpit" ]
-    ports:
-      - "127.0.0.1:8025:8025"
-      - "127.0.0.1:1025:1025"
-
   postgres:
     image: pgvector/pgvector:0.8.2-pg18-trixie
     restart: unless-stopped
