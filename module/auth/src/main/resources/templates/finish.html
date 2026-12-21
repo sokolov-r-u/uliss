@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head th:replace="~{fragments/layout :: head('page.title.register')}"></head>
+<body>
+<main class="auth-col">
+  <form class="auth-body" method="post" th:action="@{/register/finish}" th:object="${credentials}">
+    <h1 class="auth-heading" th:text="#{field.password}"></h1>
+    <input type="hidden" name="token" id="token" th:value="${retryToken}"/>
+    <div class="field-box">
+      <input name="password" type="password" autocomplete="new-password" required
+             th:placeholder="#{register.passwordPlaceholder}" th:attr="aria-label=#{field.password}"/>
+    </div>
+    <p class="field-error" th:errors="*{password}"></p>
+    <button class="auth-button" type="submit" th:text="#{register.submit}"></button>
+  </form>
+</main>
+<script>
+  const token = document.getElementById('token').value || location.hash.slice(1);
+  if (!/^[a-f0-9]{64}$/.test(token)) location.replace('/register?invalid');
+  document.getElementById('token').value = token;
+  history.replaceState(null, '', location.pathname);
+</script>
+</body>
+</html>

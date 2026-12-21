@@ -9,6 +9,13 @@ server:
         secure: ${AUTH_SECURE_COOKIE:true}
 
 spring:
+  mail:
+    host: ${SMTP_HOST:localhost}
+    port: ${SMTP_PORT:1025}
+    properties:
+      "[mail.smtp.connectiontimeout]": 5000
+      "[mail.smtp.timeout]": 5000
+      "[mail.smtp.writetimeout]": 5000
   application:
     name: auth
   messages:
@@ -64,3 +71,6 @@ grpc:
 logging:
   level:
     io.uliss: ${LOG_LEVEL_ULISS:info}
+
+# Sign-in must stay available during SMTP outages.
+management.health.mail.enabled: false
