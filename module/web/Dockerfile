@@ -1,6 +1,6 @@
 # major version of the repo-root .nvmrc
 # pinned by digest for reproducible builds; Dependabot (docker) proposes updates
-FROM node:26-alpine3.24@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5 AS build
+FROM node:26-alpine3.24@sha256:dd6f241b9c59c6b93629e3b597f4581a834bce342b9834a68cd6cb264abe113f AS build
 WORKDIR /app
 
 # manifests first: the npm ci layer is reused until a dependency changes, not on every source edit
@@ -13,7 +13,7 @@ COPY module/web module/web
 COPY module/lib/uliss-design-system module/lib/uliss-design-system
 RUN npm run build -w @uliss/web
 
-FROM nginx:1.31.10-alpine@sha256:7fc0fb4af7bf006aeb31aea88069976060f8f0a0a86b667126742cc17f4e31ae
+FROM nginx:1.31.11-alpine@sha256:25a0ee122bb000ec1286aa01f6dd34c8e01fb1a2c730e723398c513093cdc2c8
 # Alpine fixes land before a new nginx image; the layer refreshes when this file or the digest changes
 RUN apk upgrade --no-cache
 # the image entrypoint renders /etc/nginx/templates/*.template into /etc/nginx/conf.d/
